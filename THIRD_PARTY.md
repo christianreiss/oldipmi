@@ -53,6 +53,7 @@ The native application contains no vendor Java code, JARs or shared libraries.
   https://src.fedoraproject.org/ . The bundle also uses dynamically linked GNU
   libc and its loader; their license is included. `runtime-packages.txt` identifies
   the precise source RPMs for the bundled libraries.
-* AppImage type-2 runtime: https://github.com/AppImage/type2-runtime . Build inputs
-  downloaded by `packaging/bundle.py` are checksum-pinned. An upstream replacement
-  at the continuous URL fails closed until its checksum is explicitly reviewed.
+* AppImage type-2 runtime: https://github.com/AppImage/type2-runtime , tagged
+  release 20251108. Build inputs downloaded by `packaging/bundle.py` are
+  checksum-pinned, and the URL names a tagged release whose files do not change.
+  Moving to another runtime release means reviewing its checksum and license.
