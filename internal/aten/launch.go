@@ -35,7 +35,7 @@ type Launch struct {
 // token, cookie or credential.
 func (l Launch) ConsoleInfo(p protocol.Profile) protocol.ConsoleInfo {
 	if l.HTML5 {
-		info := protocol.ConsoleInfo{Protocol: "ATEN HTML5 (AST2100 over WebSocket)", LegacyTLS: p.LegacyTLS,
+		info := protocol.ConsoleInfo{Protocol: "ATEN HTML5 (AST2100 over WebSocket)",
 			Endpoints:    []protocol.Endpoint{protocol.ConsoleEndpoint("Video / input", p.Host, l.Port, l.Secure)},
 			Capabilities: []string{"Video", "Keyboard", "Pointer", "Power"}}
 		info.Endpoints[0].Transport += " (WebSocket)"
@@ -44,7 +44,7 @@ func (l Launch) ConsoleInfo(p protocol.Profile) protocol.ConsoleInfo {
 		}
 		return info
 	}
-	info := protocol.ConsoleInfo{Protocol: "ATEN RFB", LegacyTLS: p.LegacyTLS,
+	info := protocol.ConsoleInfo{Protocol: "ATEN RFB",
 		Endpoints:    []protocol.Endpoint{protocol.ConsoleEndpoint("Video / input", p.Host, l.Port, l.Secure)},
 		Capabilities: []string{"Video", "Keyboard", "Pointer"}}
 	if l.CDPort > 0 && l.CDPort <= 65535 {

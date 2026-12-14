@@ -8,10 +8,11 @@ class Credentials;
 
 // The connection profiles in hosts.json, and the passwords the wallet keeps
 // for them. A profile holds id, name, host, username, family, http,
-// legacyTLS, allowPlainConsole, jnlpPath, clientCert, clientKey, consoleMode,
-// lastConnected and remember (testdata/ipc/connect.json); save() drops any
-// other key. The file is {"version": 1, "profiles": [...]}; a file in the
-// older array format is rewritten once, and kept as hosts.json.pre-profiles.
+// jnlpPath, clientCert, clientKey, consoleMode, lastConnected and remember
+// (testdata/ipc/connect.json); save() drops any other key, such as
+// legacyTLS and allowPlainConsole of OldIPMI 0.7.0 and older. The file is
+// {"version": 1, "profiles": [...]}; a file in the older array format is
+// rewritten once, and kept as hosts.json.pre-profiles.
 // Nothing is built in: without a file the list starts empty.
 class ProfileStore : public QObject {
   Q_OBJECT

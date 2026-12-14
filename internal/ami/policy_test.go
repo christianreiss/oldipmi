@@ -17,9 +17,8 @@ import (
 )
 
 // The AMI side of the transport policy (see internal/protocol/policy_test.go):
-// the web login checks the BMC's certificate before it sends the password,
-// never falls back to plain HTTP, follows no redirect off the BMC or its
-// transport, and never presents the profile's client certificate.
+// the web login accepts any certificate of the BMC, follows no redirect off the
+// BMC or its transport, and never presents the profile's client certificate.
 
 // requests records what reached a test BMC.
 type requests struct {
@@ -55,51 +54,18 @@ func shown(err error, srv *httptest.Server) string {
 	return strings.ReplaceAll(err.Error(), srv.Listener.Addr().String(), "BMC")
 }
 
-// Without legacy TLS the web login checks the BMC's certificate, and fails in
-// the login stage before a request (and so the password) reaches the BMC.
-func TestWebLoginChecksTheCertificateBeforeCredentials(t *testing.T) {
-	for _, c := range []struct{ family, prefix, suffix string }{
-		{"ami", `BMC HTTP transport failed: Post "https://BMC/rpc/WEBSES/create.asp": `, ""},
-	} {
-		t.Run(c.family, func(t *testing.T) {
-			var q requests
-			srv := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { q.record(r) }))
-			defer srv.Close()
-			quiet(srv)
-			w, _ := newWeb(protocol.Profile{Host: "127.0.0.1", Family: c.family, Username: "admin"})
-			w.Base = srv.URL
-			var stages []string
-			ctx := protocol.WithProgress(context.Background(), func(p protocol.Progress) { stages = append(stages, p.Stage) })
-			_, err := w.login(ctx, "do-not-log")
-			msg := shown(err, srv)
-			if !strings.HasPrefix(msg, c.prefix) || !strings.HasSuffix(msg, c.suffix) || !strings.Contains(msg, "unknown authority") {
-				t.Fatalf("error %q", msg)
-			}
-			if got := q.list(); len(got) != 0 {
-				t.Fatal("requests reached the BMC:", got)
-			}
-			if !reflect.DeepEqual(stages, []string{"logging_in"}) {
-				t.Fatal("stages", stages)
-			}
-		})
-	}
-}
-
-// An HTTPS profile never falls back to plain HTTP: against a BMC that only
-// speaks HTTP, the login fails without a request reaching it.
-func TestWebLoginNeverFallsBackToHTTP(t *testing.T) {
+// The web login accepts the BMC's self-signed certificate and sends the
+// login, as old BMCs need.
+func TestWebLoginAcceptsAnyCertificate(t *testing.T) {
 	var q requests
-	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { q.record(r) }))
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { q.record(r) }))
 	defer srv.Close()
 	quiet(srv)
-	w, _ := newWeb(protocol.Profile{Host: "127.0.0.1", Family: "ami", LegacyTLS: true})
-	w.Base = "https://" + srv.Listener.Addr().String()
-	_, err := w.login(context.Background(), "do-not-log")
-	if want := `BMC HTTP transport failed: Post "https://BMC/rpc/WEBSES/create.asp": http: server gave HTTP response to HTTPS client`; shown(err, srv) != want {
-		t.Fatalf("error %q\nwant  %q", shown(err, srv), want)
-	}
-	if got := q.list(); len(got) != 0 {
-		t.Fatal("requests reached the BMC:", got)
+	w, _ := newWeb(protocol.Profile{Host: "127.0.0.1", Family: "ami", Username: "admin"})
+	w.Base = srv.URL
+	w.login(context.Background(), "pw")
+	if got := q.list(); len(got) == 0 || got[0] != "POST /rpc/WEBSES/create.asp" {
+		t.Fatal("requests at the BMC:", got)
 	}
 }
 
@@ -123,11 +89,11 @@ func TestWebRedirectsStayOnTheBMC(t *testing.T) {
 			defer srv.Close()
 			_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
 			to = strings.Replace(c.to, "%s", port, 1)
-			w, _ := newWeb(protocol.Profile{Host: "127.0.0.1", Family: "ami", LegacyTLS: true})
+			w, _ := newWeb(protocol.Profile{Host: "127.0.0.1", Family: "ami"})
 			w.Base = srv.URL
 			_, err := w.login(context.Background(), "do-not-log")
 			// Go's error names the refused target.
-			want := `BMC HTTP transport failed: Post "` + to + `": BMC redirect changes host or transport; select the correct transport`
+			want := `BMC HTTP transport failed: Post "` + to + `": BMC redirect changes host or transport`
 			if err == nil || err.Error() != want {
 				t.Fatalf("error %v\nwant  %s", err, want)
 			}
@@ -158,7 +124,7 @@ func TestWebLoginSendsNoClientCertificate(t *testing.T) {
 	srv.TLS = &tls.Config{ClientAuth: tls.RequestClientCert}
 	srv.StartTLS()
 	defer srv.Close()
-	w, _ := newWeb(protocol.Profile{Host: "127.0.0.1", Family: "ami", Username: "admin", LegacyTLS: true, ClientCert: certPath, ClientKey: keyPath})
+	w, _ := newWeb(protocol.Profile{Host: "127.0.0.1", Family: "ami", Username: "admin", ClientCert: certPath, ClientKey: keyPath})
 	w.Base = srv.URL
 	if _, err := w.login(context.Background(), "pw"); err != nil {
 		t.Fatal(err)

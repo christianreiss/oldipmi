@@ -5,17 +5,16 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import "families.js" as Families
 
-// A connection's advanced options: the console mode and the JNLP override,
-// the security exceptions and the client certificate, each as far as the
-// family offers it. The connection dialog loads and saves what they show.
+// A connection's advanced options: the console mode and the JNLP override and
+// the client certificate, each as far as the family offers it. The connection
+// dialog loads and saves what they show. There are no security switches:
+// every connection takes whatever TLS, certificate or plain transport the BMC
+// offers (internal/transport).
 ColumnLayout {
     id: advancedSection
     required property string family
     property alias modeIndex: modeBox.currentIndex
     property alias jnlpPath: jnlpField.text
-    property alias http: httpSwitch.checked
-    property alias legacyTLS: tlsSwitch.checked
-    property alias plainConsole: plainSwitch.checked
     property string certPath: ""
     property string keyPath: ""
     // The console modes: as a profile stores them, as the list names them and
@@ -65,31 +64,6 @@ ColumnLayout {
                 font.family: Theme.mono.family
                 Accessible.name: "JNLP endpoint override"
             }
-        }
-    }
-
-    ColumnLayout {
-        spacing: Kirigami.Units.largeSpacing
-        Layout.fillWidth: true
-        Caption { text: "SECURITY EXCEPTIONS FOR THIS HOST"; Layout.fillWidth: true }
-        SwitchRow {
-            id: httpSwitch
-            title: "Log in over plain HTTP"
-            description: "Sends the password unencrypted. Only for BMCs without working HTTPS."
-        }
-        SwitchRow {
-            id: tlsSwitch
-            title: "Accept legacy or unverified TLS"
-            description: "Allows TLS 1.0 and obsolete ciphers, and skips checking the BMC's certificate and name."
-        }
-        SwitchRow {
-            id: plainSwitch
-            title: "Allow unencrypted console and media"
-            description: "Keystrokes and screen content travel in clear text."
-        }
-        NoticeBox {
-            visible: httpSwitch.checked || tlsSwitch.checked || plainSwitch.checked
-            text: "Security exceptions are enabled for this host. Use them only on a trusted management network."
         }
     }
 

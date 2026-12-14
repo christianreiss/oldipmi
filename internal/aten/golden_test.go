@@ -144,7 +144,7 @@ func TestJavaGoldenFrames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Client{p: protocol.Profile{Host: "127.0.0.1", AllowPlainConsole: true}, controlling: true, launch: launch}
+	c := &Client{p: protocol.Profile{Host: "127.0.0.1"}, controlling: true, launch: launch}
 	defer c.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -197,7 +197,7 @@ func TestHTML5GoldenFrames(t *testing.T) {
 	defer srv.Close()
 	host, portStr, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "https://"))
 	port, _ := strconv.Atoi(portStr)
-	p := protocol.Profile{Host: host, Family: "aten", LegacyTLS: true}
+	p := protocol.Profile{Host: host, Family: "aten"}
 	l := Launch{HTML5: true, Token: "tok-123", Cookie: "SID=abc", Port: port, Secure: true}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

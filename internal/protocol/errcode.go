@@ -2,8 +2,6 @@ package protocol
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"net"
 	"oldipmi/internal/transport"
@@ -17,16 +15,12 @@ import (
 // that the desktop need not read the English text for its hint. An error of
 // no known class has no code.
 const (
-	CodeDNS           = "dns"            // the BMC's name does not resolve
-	CodeUnreachable   = "unreachable"    // no answer in time, or no route to the BMC
-	CodeRefused       = "refused"        // nothing listens on the BMC's port
-	CodeTLSName       = "tls_name"       // the BMC's certificate names another host
-	CodeTLSUnverified = "tls_unverified" // the BMC's certificate cannot be verified
-	CodeTLSOld        = "tls_old"        // the BMC chose TLS 1.0 or 1.1
-	CodeTLS           = "tls"            // the secure connection failed otherwise
-	CodeAuth          = "auth"           // the BMC rejected the account or password
-	CodeTextMode      = "text_mode"      // the screen is in a text mode the console cannot draw
-	CodePlainConsole  = "plain_console"  // the BMC offers only an unencrypted console
+	CodeDNS         = "dns"         // the BMC's name does not resolve
+	CodeUnreachable = "unreachable" // no answer in time, or no route to the BMC
+	CodeRefused     = "refused"     // nothing listens on the BMC's port
+	CodeTLS         = "tls"         // the secure connection failed
+	CodeAuth        = "auth"        // the BMC rejected the account or password
+	CodeTextMode    = "text_mode"   // the screen is in a text mode the console cannot draw
 )
 
 // Mark gives err the class code, for what only a driver can tell, such as a
@@ -78,26 +72,6 @@ var classes = []struct {
 			errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETUNREACH)
 	}},
 	{CodeRefused, func(err error) bool { return errors.Is(err, syscall.ECONNREFUSED) }},
-	// A certificate that names the host only in its legacy Common Name is
-	// one that cannot be verified, the class after this one.
-	{CodeTLSName, func(err error) bool {
-		var h x509.HostnameError
-		return errors.As(err, &h) && !strings.Contains(h.Error(), "legacy Common Name field")
-	}},
-	{CodeTLSUnverified, func(err error) bool {
-		var v *tls.CertificateVerificationError
-		var h x509.HostnameError
-		return errors.As(err, &v) || errors.As(err, &h)
-	}},
-	// crypto/tls gives this error no type; a test pins its text against a BMC
-	// that answers in TLS 1.0 and 1.1.
-	{CodeTLSOld, func(err error) bool {
-		return anyError(err, func(e error) bool {
-			s := e.Error()
-			return s == "tls: server selected unsupported protocol version 301" ||
-				s == "tls: server selected unsupported protocol version 302"
-		})
-	}},
 	// crypto/tls and crypto/x509 begin each of their errors, alerts included,
 	// with their name.
 	{CodeTLS, func(err error) bool {
@@ -111,9 +85,6 @@ var classes = []struct {
 		return s == 401 || s == 403
 	}},
 	{CodeTextMode, nil},
-	{CodePlainConsole, func(err error) bool {
-		return errors.Is(err, transport.ErrPlainConsole) || errors.Is(err, transport.ErrPlainWebSocket)
-	}},
 }
 
 // anyError reports whether fits holds for err or an error it wraps.

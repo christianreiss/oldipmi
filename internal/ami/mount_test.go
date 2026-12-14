@@ -60,7 +60,7 @@ func iusbPacket(op byte) []byte {
 }
 
 func mediaClient(port int) *Client {
-	return client(protocol.Profile{Host: "127.0.0.1", AllowPlainConsole: true}, Launch{Token: "media-token", CDPort: port})
+	return client(protocol.Profile{Host: "127.0.0.1"}, Launch{Token: "media-token", CDPort: port})
 }
 
 // Mount's context bounds the setup only: the ISO stays mounted after it ends,

@@ -7,8 +7,7 @@
     {"core": {"version": 1, "type": "state", "state": "connecting", "info": {
       "protocol": "AMI IVTP",
       "endpoints": [{"role": "Video / input", "address": "bmc1.example.net:7578", "transport": "TLS"}],
-      "capabilities": ["Video", "Keyboard", "Pointer"],
-      "legacyTLS": false
+      "capabilities": ["Video", "Keyboard", "Pointer"]
     }}},
     {"core": {"version": 1, "type": "state", "state": "connected"}},
     {"desktop": {"version": 1, "id": 2, "op": "key", "input": {"usage": 4, "down": true}}},
@@ -38,8 +37,7 @@
     {"core": {"version": 1, "type": "state", "state": "connecting", "info": {
       "protocol": "AMI IVTP",
       "endpoints": [{"role": "Video / input", "address": "bmc1.example.net:7578", "transport": "TLS"}],
-      "capabilities": ["Video", "Keyboard", "Pointer"],
-      "legacyTLS": false
+      "capabilities": ["Video", "Keyboard", "Pointer"]
     }}},
     {"core": {"version": 1, "type": "error", "state": "disconnected", "message": "Console connection failed: EOF", "stage": "connecting"}}
   ]

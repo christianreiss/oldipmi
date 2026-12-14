@@ -18,7 +18,6 @@ import (
 	"oldipmi/internal/testkit"
 	"reflect"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 )
@@ -26,8 +25,8 @@ import (
 // A fake Avocent (Dell iDRAC 6/7) or Cisco IMC console for the APCP setup: the
 // session request, the TLS upgrade and the KVM login, then the packets that
 // start the console (the formats are in internal/avocent/apcp). These pin the
-// transport policy for this family (TLS always, the certificate checked unless
-// legacy TLS is on, no credentials before TLS) and the setup's wire transcript.
+// transport policy for this family (TLS always, any certificate accepted, no
+// credentials before TLS) and the setup's wire transcript.
 // Connect dials the family's fixed port, so the fake listens on that port of a
 // random loopback address (Linux routes all of 127/8 to the loopback device).
 
@@ -169,8 +168,8 @@ func TestConsoleRefusesABMCWithoutTLS(t *testing.T) {
 	f := &fakeBMC{major: 1}
 	done := f.serve(ln)
 	var g progress
-	// Neither legacy TLS nor the plain-console option allow it: this family needs TLS.
-	_, err := Connect(g.ctx(t), protocol.Profile{Host: host, Family: "avocent", Username: "root", LegacyTLS: true, AllowPlainConsole: true}, "calvin")
+	// This family always needs TLS before the login.
+	_, err := Connect(g.ctx(t), protocol.Profile{Host: host, Family: "avocent", Username: "root"}, "calvin")
 	if err == nil || err.Error() != "apcp: console requires TLS before authentication" {
 		t.Fatal(err)
 	}
@@ -185,18 +184,15 @@ func TestConsoleRefusesABMCWithoutTLS(t *testing.T) {
 	}
 }
 
-// The certificate is checked unless legacy TLS is on: one for another name (as
-// when an iDRAC is reached by its address) or one nobody vouches for ends the
-// setup before the login is sent.
-func TestConsoleChecksTheCertificateBeforeLogin(t *testing.T) {
+// Any certificate is accepted: one for another name (as when an iDRAC is
+// reached by its address) or one nobody vouches for, as old BMCs carry.
+func TestConsoleAcceptsAnyCertificate(t *testing.T) {
 	for _, c := range []struct {
-		name   string
-		named  bool   // the certificate names the address
-		reason string // in Go's error
-		code   string // its class, from which the desktop picks its hint
+		name  string
+		named bool // the certificate names the address
 	}{
-		{"another name", false, "because it doesn't contain any IP SANs", protocol.CodeTLSName},
-		{"self-signed", true, "certificate signed by unknown authority", protocol.CodeTLSUnverified},
+		{"another name", false},
+		{"self-signed", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ln, host := listenFixed(t, 5900)
@@ -209,18 +205,16 @@ func TestConsoleChecksTheCertificateBeforeLogin(t *testing.T) {
 			}
 			done := f.serve(ln)
 			var g progress
-			_, err := Connect(g.ctx(t), protocol.Profile{Host: host, Family: "avocent", Username: "root"}, "calvin")
-			if err == nil || !strings.HasPrefix(err.Error(), "apcp.Session: tls: ") || !strings.Contains(err.Error(), c.reason) {
+			s, err := Connect(g.ctx(t), protocol.Profile{Host: host, Family: "avocent", Username: "root"}, "calvin")
+			if err != nil {
 				t.Fatal(err)
 			}
-			if code := protocol.ErrorCode(err); code != c.code {
-				t.Fatalf("code %q, want %q", code, c.code)
-			}
+			s.Close()
 			if e := <-done; e != nil {
 				t.Fatal(e)
 			}
-			if f.user != "" || len(f.sent) != 0 {
-				t.Fatal("the login reached a BMC whose certificate was not accepted")
+			if f.user != "root" {
+				t.Fatalf("the BMC saw user %q", f.user)
 			}
 		})
 	}
@@ -237,7 +231,7 @@ func TestConsoleLoginRejected(t *testing.T) {
 			f := &fakeBMC{ssl: true, major: 1, status: status, cert: selfSigned(t)}
 			done := f.serve(ln)
 			var g progress
-			_, err := Connect(g.ctx(t), protocol.Profile{Host: host, Family: "avocent", Username: "root", LegacyTLS: true}, "calvin")
+			_, err := Connect(g.ctx(t), protocol.Profile{Host: host, Family: "avocent", Username: "root"}, "calvin")
 			testkit.ErrorRow(t, row, err)
 			if e := <-done; e != nil {
 				t.Fatal(e)
@@ -287,11 +281,11 @@ func TestConsoleSetupTranscript(t *testing.T) {
 			done := f.serve(ln)
 			var g progress
 			ctx := g.ctx(t)
-			s, err := Connect(ctx, protocol.Profile{Host: host, Family: c.family, Username: "root", LegacyTLS: true}, "calvin")
+			s, err := Connect(ctx, protocol.Profile{Host: host, Family: c.family, Username: "root"}, "calvin")
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := protocol.ConsoleInfo{Protocol: "Avocent APCP", ProtocolVersion: fmt.Sprintf("%d.3", c.major), LegacyTLS: true,
+			want := protocol.ConsoleInfo{Protocol: "Avocent APCP", ProtocolVersion: fmt.Sprintf("%d.3", c.major),
 				Endpoints:    []protocol.Endpoint{{Role: "Console", Address: net.JoinHostPort(host, strconv.Itoa(c.port)), Transport: "TLS"}},
 				Capabilities: []string{"Video", "Keyboard", "Pointer"}}
 			if g.info == nil || !reflect.DeepEqual(*g.info, want) {

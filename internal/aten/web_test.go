@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // Synthetic Supermicro BMCs. None of these flows except the X10/X11 HTML5
@@ -117,7 +118,7 @@ func newSMWeb(t *testing.T, mode string, routes map[string]http.HandlerFunc) (*w
 	bmc := &smBMC{t: t, routes: routes}
 	srv := httptest.NewTLSServer(bmc)
 	t.Cleanup(srv.Close)
-	w, err := newWeb(protocol.Profile{Host: "127.0.0.1", Family: "aten", Username: smUser, LegacyTLS: true, ConsoleMode: mode})
+	w, err := newWeb(protocol.Profile{Host: "127.0.0.1", Family: "aten", Username: smUser, ConsoleMode: mode})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -551,5 +552,51 @@ func TestWebErrorsKeepTheirCause(t *testing.T) {
 				t.Errorf("%s: cause %d lost: %v", c.name, i, err)
 			}
 		}
+	}
+}
+
+// A Java iKVM console that fails (as on boards whose Java port demands a
+// Supermicro client certificate) is replaced by the HTML5 console in the
+// Automatic mode, over the web session that is still logged in. The Java and
+// HTML5 modes, and a custom JNLP path, keep the Java error.
+func TestJavaConsoleFailureFallsBackToHTML5(t *testing.T) {
+	javaErr := errors.New("remote error: tls: handshake failure")
+	for _, c := range []struct {
+		name, mode, jnlp string
+		fallback         bool
+	}{
+		{"automatic", "", "", true},
+		{"java", "java", "", false},
+		{"custom JNLP path", "", "/custom.jnlp", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w, bmc, _, ctx := newSMWeb(t, c.mode, map[string]http.HandlerFunc{"GET " + html5Path: body(smHTML5Page)})
+			defer w.Close()
+			p := w.p
+			p.JNLPPath = c.jnlp
+			cl := &Client{p: p, web: w, launch: Launch{Token: "tok", Port: 1, Secure: true}, controlling: true}
+			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			err := cl.html5Instead(ctx, smPass, javaErr)
+			if !c.fallback {
+				if err != javaErr || bmc.hit("GET "+html5Path) {
+					t.Fatalf("error %v, HTML5 page requested: %v", err, bmc.hit("GET "+html5Path))
+				}
+				return
+			}
+			if !bmc.hit("GET " + html5Path) {
+				t.Fatal("the HTML5 console page was not requested")
+			}
+			if cl.launch.HTML5 {
+				// Nothing serves the HTML5 console on port 443 here; when
+				// something does, it must have been reached.
+				if err == nil {
+					return
+				}
+			}
+			if err == nil || !errors.Is(err, javaErr) || !strings.Contains(err.Error(), "the HTML5 console failed as well") {
+				t.Fatalf("error %v", err)
+			}
+		})
 	}
 }

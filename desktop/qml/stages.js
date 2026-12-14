@@ -32,17 +32,11 @@ var errorHints = [
     ["dns", /no such host|server misbehaving/i, "Check the BMC address; it does not resolve in DNS."],
     ["unreachable", /i\/o timeout|deadline exceeded|no route to host|network is unreachable/i, "The BMC did not answer. Check that it is reachable from this computer (VPN, management network)."],
     ["refused", /connection refused/i, "The BMC refused the connection. Its web or KVM service may be disabled or on another port."],
-    // TLS: the destination is checked before it is trusted, and the legacy
-    // option is offered only where it is the likely fix.
-    ["tls_name", /certificate is valid for|cannot validate certificate for|not valid for any names/i, "The BMC's certificate does not name this address. Check that the address is the right BMC first; if it is (old BMCs often keep a factory certificate), enable \"Accept legacy or unverified TLS\" in the connection's advanced options."],
-    ["tls_unverified", /unknown authority|expired or is not yet valid|legacy common name|failed to verify certificate/i, "The BMC's certificate cannot be verified (self-signed or expired, as on most old BMCs). If this is the right BMC, enable \"Accept legacy or unverified TLS\" in the connection's advanced options."],
-    // Only when the BMC chose TLS 1.0 or 1.1 (hex 301, 302), which the option
-    // allows; a bare alert does not say which side is too old or too new.
-    ["tls_old", /selected unsupported protocol version 30[12]\b/i, "The BMC uses an old TLS version (1.0 or 1.1). \"Accept legacy or unverified TLS\" in the connection's advanced options allows it, but also skips checking the BMC's certificate and name: use it only for the right BMC on a trusted network."],
-    ["tls", /certificate|x509|tls:|handshake/i, "The secure connection (TLS) to the BMC failed. See the technical details below."],
+    // OldIPMI accepts any certificate and TLS from 1.0, so what is left is
+    // mostly a BMC that demands a client certificate.
+    ["tls", /certificate|x509|tls:|handshake/i, "The secure connection (TLS) to the BMC failed, although OldIPMI accepts any certificate and old TLS versions. If the BMC demands a client certificate, select one in the connection's advanced options, or set the console mode to HTML5. See the technical details below."],
     ["auth", /rejected login|login was not accepted|status 401|status 403|token rejected|551/i, "Check the username and password. Some BMCs also lock an account after failed attempts."],
-    ["text_mode", /text mode/i, "The server's screen is in text mode, which OldIPMI cannot draw for this BMC yet. Use the BMC's own web console until the server switches to graphics."],
-    ["plain_console", /unencrypted|plain-console/i, "This BMC offers only an unencrypted console. Enable it in the connection's advanced options if the network is trusted."]
+    ["text_mode", /text mode/i, "The server's screen is in text mode, which OldIPMI cannot draw for this BMC yet. Use the BMC's own web console until the server switches to graphics."]
 ];
 // The most likely next step for an error, or "": by the class the backend
 // named, else (no code, or one this version does not know) by its words.

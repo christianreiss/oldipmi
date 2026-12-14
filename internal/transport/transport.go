@@ -1,7 +1,12 @@
 // Package transport is how OldIPMI reaches a BMC: the TLS settings, console
-// connections and their rule for plain text, the session with the BMC's web
-// interface and the JNLP files it hands out. Every console family goes
-// through it, so a host's exceptions mean the same for all of them.
+// connections, the session with the BMC's web interface and the JNLP files it
+// hands out. Every console family goes through it.
+//
+// Reaching the BMC comes first: OldIPMI is the tool for a server that has
+// stopped, so it takes whatever the BMC offers. TLS accepts every version and
+// cipher Go still speaks and does not check the certificate (old BMCs carry
+// self-signed, expired or foreign ones), and a console or web interface that
+// offers only plain text is used as it is.
 package transport
 
 import (
@@ -17,38 +22,41 @@ import (
 	"time"
 )
 
-// Console connections that cannot start; protocol.ErrorCode gives them their
-// class, for the desktop's hints.
-var (
-	ErrPlainConsole   = errors.New("BMC requests an unencrypted console; enable this host's plain-console option explicitly")
-	ErrPlainWebSocket = errors.New("unencrypted console not permitted")
-	ErrClientCert     = errors.New("cannot load client certificate/key")
-)
+// ErrClientCert is a profile's client certificate that cannot be loaded;
+// protocol.ErrorCode gives it its class, for the desktop's hints.
+var ErrClientCert = errors.New("cannot load client certificate/key")
 
-// Policy is what a connection profile allows its connections
+// Policy is how a connection profile reaches its BMC
 // (protocol.Profile.Policy).
 type Policy struct {
 	Host string
-	// HTTP: the web interface is plain HTTP.
+	// HTTP: try the web interface over plain HTTP first, then HTTPS. Without
+	// it, HTTPS comes first.
 	HTTP bool
-	// LegacyTLS accepts TLS 1.0 and old ciphers and skips the certificate check.
-	LegacyTLS bool
-	// AllowPlainConsole lets a console connection go without TLS.
-	AllowPlainConsole bool
 	// ClientCert and ClientKey name the client certificate of console
 	// connections.
 	ClientCert, ClientKey string
 }
 
-// TLSConfig is the TLS configuration for p's host.
-func TLSConfig(p Policy) *tls.Config {
-	c := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host}
-	if p.LegacyTLS {
-		c.MinVersion = tls.VersionTLS10
-		c.InsecureSkipVerify = true
-		c.CipherSuites = []uint16{tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA, tls.TLS_RSA_WITH_AES_128_CBC_SHA, tls.TLS_RSA_WITH_AES_256_CBC_SHA, tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256}
+// cipherSuites are all the TLS 1.0-1.2 suites Go implements, the insecure
+// ones included: old BMCs offer nothing else. (Go orders them itself.)
+var cipherSuites = func() []uint16 {
+	var ids []uint16
+	for _, s := range append(tls.CipherSuites(), tls.InsecureCipherSuites()...) {
+		ids = append(ids, s.ID)
 	}
-	return c
+	return ids
+}()
+
+// TLSConfig is the TLS configuration for p's host: any TLS version from 1.0
+// and any cipher suite Go has, without checking the BMC's certificate.
+func TLSConfig(p Policy) *tls.Config {
+	return &tls.Config{
+		ServerName:         p.Host,
+		MinVersion:         tls.VersionTLS10,
+		CipherSuites:       cipherSuites,
+		InsecureSkipVerify: true, // old BMCs: self-signed, expired or for another name
+	}
 }
 
 // ValidateHost refuses what is not a bare host name or address, such as a URL.
@@ -86,14 +94,10 @@ func (w *Wire) WritePacket(b []byte) error {
 }
 
 // Dial opens a console connection to port on p's host: TLS, with p's client
-// certificate if it names one, or plain TCP if secure is false and p allows
-// plain consoles.
+// certificate if it names one, or plain TCP if secure is false.
 func Dial(ctx context.Context, p Policy, port int, secure bool) (*Wire, error) {
 	if port < 1 || port > 65535 {
 		return nil, fmt.Errorf("invalid console port")
-	}
-	if !secure && !p.AllowPlainConsole {
-		return nil, ErrPlainConsole
 	}
 	d := &net.Dialer{Timeout: 10 * time.Second}
 	addr := net.JoinHostPort(p.Host, strconv.Itoa(port))

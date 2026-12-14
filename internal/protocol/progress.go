@@ -18,7 +18,6 @@ type ConsoleInfo struct {
 	Features        []string `json:"features,omitempty"`
 	ProtocolVersion string   `json:"protocolVersion,omitempty"`
 	Companion       bool     `json:"companion,omitempty"`
-	LegacyTLS       bool     `json:"legacyTLS"`
 }
 
 // FeatureMedia in ConsoleInfo.Features: an ISO can be mounted on the console

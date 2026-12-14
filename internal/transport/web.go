@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -23,6 +24,13 @@ type Web struct {
 	// RedfishToken, once a Redfish session exists, goes with every /redfish/
 	// request as X-Auth-Token.
 	RedfishToken string
+
+	// other is Base over the other transport (HTTPS or plain HTTP), which the
+	// first request falls back to when Base cannot be reached at all; settled
+	// once a request got an answer. A Base set from outside (a test's server)
+	// has no other.
+	other   string
+	settled bool
 
 	onClose   []func(context.Context)
 	closeOnce sync.Once
@@ -58,29 +66,39 @@ func (j cleanJar) SetCookies(u *url.URL, cookies []*http.Cookie) {
 }
 
 // NewWeb starts a session with the web interface of p's host, over HTTPS or,
-// if p says so, HTTP. Redirects must stay on that host and transport.
+// if p prefers it, plain HTTP. When the first request cannot reach the BMC
+// that way, it tries the other. Redirects must stay on that host and
+// transport.
 func NewWeb(p Policy) (*Web, error) {
 	if err := ValidateHost(p.Host); err != nil {
 		return nil, err
 	}
-	scheme := "https"
-	if p.HTTP {
-		scheme = "http"
-	}
-	u := &url.URL{Scheme: scheme, Host: p.Host}
-	if strings.Contains(p.Host, ":") {
-		u.Host = "[" + p.Host + "]"
+	base := func(scheme string) string {
+		u := &url.URL{Scheme: scheme, Host: p.Host}
+		if strings.Contains(p.Host, ":") {
+			u.Host = "[" + p.Host + "]"
+		}
+		return u.String()
 	}
 	jar, _ := cookiejar.New(nil)
 	c := &http.Client{Timeout: 20 * time.Second, Jar: cleanJar{jar}, Transport: &http.Transport{TLSClientConfig: TLSConfig(p), DisableKeepAlives: true}}
+	w := &Web{Client: c, Base: base("https"), other: base("http")}
+	if p.HTTP {
+		w.Base, w.other = w.other, w.Base
+	}
 	c.CheckRedirect = func(r *http.Request, via []*http.Request) error {
-		if len(via) > 3 || r.URL.Hostname() != p.Host || r.URL.Scheme != scheme {
-			return fmt.Errorf("BMC redirect changes host or transport; select the correct transport")
+		if len(via) > 3 || r.URL.Hostname() != p.Host || r.URL.Scheme != w.scheme() {
+			return fmt.Errorf("BMC redirect changes host or transport")
 		}
 		return nil
 	}
-	return &Web{Client: c, Base: u.String()}, nil
+	return w, nil
 }
+
+// Plain reports whether the session uses plain HTTP.
+func (w *Web) Plain() bool { return w.scheme() == "http" }
+
+func (w *Web) scheme() string { return strings.SplitN(w.Base, ":", 2)[0] }
 
 // Response is a BMC's answer to Do.
 type Response struct {
@@ -95,6 +113,46 @@ func (w *Web) Do(ctx context.Context, method, path string, body []byte, contentT
 	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
 		return Response{}, fmt.Errorf("invalid BMC endpoint")
 	}
+	res, err := w.do(ctx, method, path, body, contentType, tolerant)
+	if err != nil && !w.settled && w.other == otherScheme(w.Base) && switchable(ctx, err) {
+		w.Base, w.other = w.other, w.Base
+		res2, err2 := w.do(ctx, method, path, body, contentType, tolerant)
+		if err2 == nil {
+			res, err = res2, nil
+		} else {
+			// Report the first way; it is the one the profile expects.
+			w.Base, w.other = w.other, w.Base
+			err = fmt.Errorf("%w (over %s as well: %v)", err, strings.ToUpper(strings.SplitN(w.other, ":", 2)[0]), err2)
+		}
+	}
+	if err == nil {
+		w.settled = true
+	}
+	return res, err
+}
+
+// otherScheme is base over plain HTTP if it is HTTPS, and the other way round.
+func otherScheme(base string) string {
+	if s, ok := strings.CutPrefix(base, "https://"); ok {
+		return "http://" + s
+	}
+	if s, ok := strings.CutPrefix(base, "http://"); ok {
+		return "https://" + s
+	}
+	return ""
+}
+
+// switchable reports whether err, a failed first request, says that the BMC
+// cannot be reached this way, so that the other transport is worth a try: not
+// a name that does not resolve, a timeout or a request that ctx ended.
+func switchable(ctx context.Context, err error) bool {
+	var d *net.DNSError
+	var n net.Error
+	return ctx.Err() == nil && !errors.As(err, &d) && !(errors.As(err, &n) && n.Timeout()) &&
+		!errors.Is(err, context.DeadlineExceeded)
+}
+
+func (w *Web) do(ctx context.Context, method, path string, body []byte, contentType string, tolerant bool) (Response, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)

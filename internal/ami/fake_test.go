@@ -166,7 +166,7 @@ func TestIVTPSessionTranscript(t *testing.T) {
 		return nil
 	})
 	var stages []string
-	c := client(protocol.Profile{Host: "127.0.0.1", Username: "admin", LegacyTLS: true},
+	c := client(protocol.Profile{Host: "127.0.0.1", Username: "admin"},
 		Launch{Token: "ivtp-token", Port: port, Secure: true})
 	if err := c.attach(stagesOf(t, &stages)); err != nil {
 		t.Fatal(err)
@@ -204,7 +204,7 @@ func TestIVTPKeepaliveFailureEndsTheSession(t *testing.T) {
 		}
 		return nil
 	})
-	c := client(protocol.Profile{Host: "127.0.0.1", Username: "admin", LegacyTLS: true},
+	c := client(protocol.Profile{Host: "127.0.0.1", Username: "admin"},
 		Launch{Token: "ivtp-token", Port: port, Secure: true})
 	defer c.Close()
 	var stages []string
@@ -253,7 +253,7 @@ func TestIVTPSessionRefused(t *testing.T) {
 				return nil
 			})
 			var stages []string
-			cl := client(protocol.Profile{Host: "127.0.0.1", Username: "admin", LegacyTLS: true},
+			cl := client(protocol.Profile{Host: "127.0.0.1", Username: "admin"},
 				Launch{Token: "ivtp-token", Port: port, Secure: true})
 			err := cl.attach(stagesOf(t, &stages))
 			cl.Close()
@@ -285,7 +285,7 @@ func TestVSCSessionTranscript(t *testing.T) {
 			videoDone := accept(video, true, prelogin, nil)
 			inputDone := accept(input, true, prelogin, nil)
 			var stages []string
-			cl := client(protocol.Profile{Host: "127.0.0.1", Username: "admin", LegacyTLS: true, AllowPlainConsole: true},
+			cl := client(protocol.Profile{Host: "127.0.0.1", Username: "admin"},
 				Launch{Legacy: true, Token: "vsc-token", Cookie: "cookie-1", Pos: c.pos, Port: videoPort, HIDPort: inputPort})
 			if err := cl.attach(stagesOf(t, &stages)); err != nil {
 				t.Fatal(err)
@@ -332,7 +332,7 @@ func TestVSCSessionPingInputAndEnd(t *testing.T) {
 		return nil
 	})
 	inputDone := accept(input, true, prelogin, nil)
-	c := client(protocol.Profile{Host: "127.0.0.1", LegacyTLS: true, AllowPlainConsole: true},
+	c := client(protocol.Profile{Host: "127.0.0.1"},
 		Launch{Legacy: true, Token: "vsc-token", Port: videoPort, HIDPort: inputPort})
 	defer c.Close()
 	var stages []string
@@ -378,7 +378,7 @@ func TestVSCPreloginRefused(t *testing.T) {
 				accept(input, true, func(e end) error { return e.send(c.input[0], c.input[1], nil) }, nil)
 			}
 			var stages []string
-			cl := client(protocol.Profile{Host: "127.0.0.1", LegacyTLS: true, AllowPlainConsole: true},
+			cl := client(protocol.Profile{Host: "127.0.0.1"},
 				Launch{Legacy: true, Token: "vsc-token", Port: videoPort, HIDPort: inputPort})
 			err := cl.attach(stagesOf(t, &stages))
 			cl.Close()
@@ -402,11 +402,9 @@ func TestAttachRefusesBeforeConnecting(t *testing.T) {
 	}{
 		{"single-port tunneling", Launch{Token: "t", Port: port, Args: map[string]string{"singleportenabled": "1"}},
 			"AMI single-port tunneling is not supported by this firmware adapter"},
-		{"plain console not allowed", Launch{Token: "t", Port: port},
-			"BMC requests an unencrypted console; enable this host's plain-console option explicitly"},
 	} {
 		var stages []string
-		cl := client(protocol.Profile{Host: "127.0.0.1", LegacyTLS: true}, c.launch)
+		cl := client(protocol.Profile{Host: "127.0.0.1"}, c.launch)
 		err := cl.attach(stagesOf(t, &stages))
 		cl.Close()
 		if err == nil || err.Error() != c.err {

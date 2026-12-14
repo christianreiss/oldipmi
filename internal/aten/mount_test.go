@@ -32,7 +32,7 @@ func mount(t *testing.T, ctx context.Context) (*Client, net.Conn) {
 			conns <- conn
 		}
 	}()
-	c := &Client{p: protocol.Profile{Host: "127.0.0.1", AllowPlainConsole: true}, launch: Launch{CDPort: ln.Addr().(*net.TCPAddr).Port}}
+	c := &Client{p: protocol.Profile{Host: "127.0.0.1"}, launch: Launch{CDPort: ln.Addr().(*net.TCPAddr).Port}}
 	t.Cleanup(func() { c.Close() })
 	if err := c.Mount(ctx, iso); err != nil {
 		t.Fatal(err)

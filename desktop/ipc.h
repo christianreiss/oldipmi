@@ -41,13 +41,9 @@ inline constexpr char PowerSoft[] = "soft"; // graceful shutdown
 inline constexpr char CodeDNS[] = "dns";
 inline constexpr char CodeUnreachable[] = "unreachable";
 inline constexpr char CodeRefused[] = "refused";
-inline constexpr char CodeTLSName[] = "tls_name";
-inline constexpr char CodeTLSUnverified[] = "tls_unverified";
-inline constexpr char CodeTLSOld[] = "tls_old"; // the BMC chose TLS 1.0 or 1.1
 inline constexpr char CodeTLS[] = "tls";
 inline constexpr char CodeAuth[] = "auth";
 inline constexpr char CodeTextMode[] = "text_mode";
-inline constexpr char CodePlainConsole[] = "plain_console";
 
 // Features: what a console supports, by name, in its info's features. Only
 // media is named so far; the list says nothing about what has no name yet.

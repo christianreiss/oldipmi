@@ -39,11 +39,6 @@ func TestErrorCodeOfRealErrors(t *testing.T) {
 			return err
 		}
 	}
-	tlsDial := func(edit func(*x509.Certificate)) func(*testing.T) error {
-		return func(t *testing.T) error {
-			return dial(tlsServer(t, &tls.Config{Certificates: []tls.Certificate{cert(t, edit)}}), true)(t)
-		}
-	}
 	rawDial := func(answer func(net.Conn)) func(*testing.T) error {
 		return func(t *testing.T) error { return dial(server(t, answer), true)(t) }
 	}
@@ -96,19 +91,10 @@ func TestErrorCodeOfRealErrors(t *testing.T) {
 			w.Client.Timeout = 200 * time.Millisecond
 			return webRequest(w, context.Background())
 		}},
-		{"tls: certificate for another address", protocol.CodeTLSName, tlsDial(func(c *x509.Certificate) { c.IPAddresses = []net.IP{net.IPv4(192, 0, 2, 1)} })},
-		{"tls: certificate without addresses", protocol.CodeTLSName, tlsDial(func(c *x509.Certificate) { c.DNSNames = []string{"bmc.example.net"} })},
-		{"tls: name only in the common name", protocol.CodeTLSUnverified, tlsDial(func(c *x509.Certificate) { c.Subject.CommonName = "127.0.0.1" })},
-		{"tls: unknown authority", protocol.CodeTLSUnverified, tlsDial(forLocal)},
-		{"tls: expired", protocol.CodeTLSUnverified, tlsDial(func(c *x509.Certificate) {
-			forLocal(c)
-			c.NotBefore, c.NotAfter = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC)
-		})},
-		// Old BMCs answer a TLS 1.2 hello in the version they have.
-		{"tls: BMC chooses TLS 1.0", protocol.CodeTLSOld, rawDial(serverHello(tls.VersionTLS10))},
-		{"tls: BMC chooses TLS 1.1", protocol.CodeTLSOld, rawDial(serverHello(tls.VersionTLS11))},
-		{"tls: BMC refuses TLS 1.2", protocol.CodeTLS, func(t *testing.T) error {
-			c := &tls.Config{Certificates: []tls.Certificate{cert(t, forLocal)}, MinVersion: tls.VersionTLS10, MaxVersion: tls.VersionTLS10}
+		// A BMC that wants a client certificate the profile does not have, as
+		// the Java iKVM port of many Supermicro X10/X11 boards does.
+		{"tls: BMC wants a client certificate", protocol.CodeTLS, func(t *testing.T) error {
+			c := &tls.Config{Certificates: []tls.Certificate{cert(t, forLocal)}, MaxVersion: tls.VersionTLS12, ClientAuth: tls.RequireAnyClientCert}
 			return dial(tlsServer(t, c), true)(t)
 		}},
 		{"tls: not TLS", protocol.CodeTLS, rawDial(func(c net.Conn) { io.WriteString(c, "HTTP/1.0 400 Bad Request\r\n\r\n") })},
@@ -117,20 +103,6 @@ func TestErrorCodeOfRealErrors(t *testing.T) {
 			p.ClientCert, p.ClientKey = "/nonexistent/operator.crt", "/nonexistent/operator.key"
 			_, err := transport.Dial(context.Background(), p, closedPort(t), true)
 			return err
-		}},
-		{"plain console", protocol.CodePlainConsole, dial(5900, false)},
-		{"plain WebSocket console", protocol.CodePlainConsole, func(t *testing.T) error {
-			_, err := transport.DialWS(context.Background(), local, 80, false, "")
-			return err
-		}},
-		{"WebSocket: unknown authority", protocol.CodeTLSUnverified, func(t *testing.T) error {
-			port := tlsServer(t, &tls.Config{Certificates: []tls.Certificate{cert(t, forLocal)}})
-			_, err := transport.DialWS(context.Background(), local, port, true, "")
-			return err
-		}},
-		{"web: unknown authority", protocol.CodeTLSUnverified, func(t *testing.T) error {
-			port := tlsServer(t, &tls.Config{Certificates: []tls.Certificate{cert(t, forLocal)}})
-			return webRequest(web(t, local, fmt.Sprintf("https://127.0.0.1:%d", port)), context.Background())
 		}},
 		{"web: status 401", protocol.CodeAuth, status(401)},
 		{"web: status 403", protocol.CodeAuth, status(403)},
@@ -177,6 +149,51 @@ func TestErrorCodeOfRealErrors(t *testing.T) {
 	}
 }
 
+// What used to end a console's setup no longer does: a certificate that is
+// self-signed, expired or for another name, TLS 1.0, and a plain console.
+func TestOldBMCsConnect(t *testing.T) {
+	tlsServerWith := func(edit func(*x509.Certificate), maxVersion uint16) int {
+		return tlsServer(t, &tls.Config{Certificates: []tls.Certificate{cert(t, edit)}, MinVersion: tls.VersionTLS10, MaxVersion: maxVersion})
+	}
+	for _, c := range []struct {
+		name   string
+		port   int
+		secure bool
+	}{
+		{"certificate for another address", tlsServerWith(func(c *x509.Certificate) { c.IPAddresses = []net.IP{net.IPv4(192, 0, 2, 1)} }, 0), true},
+		{"name only in the common name", tlsServerWith(func(c *x509.Certificate) { c.Subject.CommonName = "127.0.0.1" }, 0), true},
+		{"unknown authority", tlsServerWith(forLocal, 0), true},
+		{"expired", tlsServerWith(func(c *x509.Certificate) {
+			c.NotBefore, c.NotAfter = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC)
+		}, 0), true},
+		{"TLS 1.0 only", tlsServerWith(forLocal, tls.VersionTLS10), true},
+		{"TLS 1.1 only", tlsServerWith(forLocal, tls.VersionTLS11), true},
+		{"plain console", server(t, func(c net.Conn) { io.Copy(io.Discard, c) }), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w, err := transport.Dial(context.Background(), local, c.port, c.secure)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.Close()
+		})
+	}
+	t.Run("WebSocket, unknown authority", func(t *testing.T) {
+		port := tlsServer(t, &tls.Config{Certificates: []tls.Certificate{cert(t, forLocal)}})
+		_, err := transport.DialWS(context.Background(), local, port, true, "")
+		if err == nil || protocol.ErrorCode(err) == protocol.CodeTLS {
+			// The test server speaks no WebSocket; only TLS must succeed.
+			t.Fatalf("TLS failed: %v", err)
+		}
+	})
+	t.Run("plain WebSocket", func(t *testing.T) {
+		_, err := transport.DialWS(context.Background(), local, closedPort(t), false, "")
+		if protocol.ErrorCode(err) != protocol.CodeRefused {
+			t.Fatalf("plain WebSocket refused by the policy: %v", err)
+		}
+	})
+}
+
 // A Mark counts where its class stands among the others: an error is in the
 // first class that fits, by its type or its marks.
 func TestErrorCodeOrder(t *testing.T) {
@@ -193,7 +210,7 @@ func TestErrorCodeOrder(t *testing.T) {
 		{"marked, joined", errors.Join(io.EOF, protocol.Mark(protocol.CodeAuth, io.EOF)), protocol.CodeAuth},
 		{"timeout before a mark", protocol.Mark(protocol.CodeTLS, timeout), protocol.CodeUnreachable},
 		{"mark before a later class", protocol.Mark(protocol.CodeTLS, &transport.StatusError{Code: 401}), protocol.CodeTLS},
-		{"two marks", protocol.Mark(protocol.CodePlainConsole, protocol.Mark(protocol.CodeAuth, io.EOF)), protocol.CodeAuth},
+		{"two marks", protocol.Mark(protocol.CodeTextMode, protocol.Mark(protocol.CodeAuth, io.EOF)), protocol.CodeAuth},
 	} {
 		if got := protocol.ErrorCode(c.err); got != c.code {
 			t.Errorf("%s: %q, want %q", c.name, got, c.code)
@@ -274,23 +291,6 @@ func tlsServer(t *testing.T, c *tls.Config) int {
 			io.Copy(io.Discard, tc)
 		}
 	})
-}
-
-// serverHello reads the client's hello and answers it with a server hello
-// in version, as a BMC that knows nothing newer does.
-func serverHello(version uint16) func(net.Conn) {
-	return func(c net.Conn) {
-		h := make([]byte, 5)
-		if _, err := io.ReadFull(c, h); err != nil {
-			return
-		}
-		io.CopyN(io.Discard, c, int64(h[3])<<8|int64(h[4]))
-		body := append([]byte{byte(version >> 8), byte(version)}, make([]byte, 32)...) // random
-		body = append(body, 0, 0x00, 0x2f, 0)                                          // no session, TLS_RSA_WITH_AES_128_CBC_SHA, no compression
-		msg := append([]byte{2, 0, 0, byte(len(body))}, body...)
-		c.Write(append([]byte{22, 3, 1, 0, byte(len(msg))}, msg...))
-		io.Copy(io.Discard, c)
-	}
 }
 
 // cert makes a self-signed server certificate, as edit changes it.

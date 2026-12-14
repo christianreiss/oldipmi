@@ -29,22 +29,19 @@ func TestConsoleInfoPerLaunch(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		launch Launch
-		legacy bool
 		want   protocol.ConsoleInfo
 	}{
-		{"AMI IVTP", Launch{Token: "secret", Cookie: "secret", Port: 7578, Secure: true, CDPort: 5120, MediaSecure: true}, false,
+		{"AMI IVTP", Launch{Token: "secret", Cookie: "secret", Port: 7578, Secure: true, CDPort: 5120, MediaSecure: true},
 			protocol.ConsoleInfo{Protocol: "AMI IVTP", Endpoints: []protocol.Endpoint{ep("Video / input", "bmc.example.net:7578", "TLS"), ep("Media (advertised)", "bmc.example.net:5120", "TLS")},
 				Capabilities: []string{"Video", "Keyboard", "Pointer", "Read-only ISO"}, Features: []string{protocol.FeatureMedia}}},
-		{"AMI IVTP, plain, no media", Launch{Token: "secret", Port: 7578}, true,
+		{"AMI IVTP, plain, no media", Launch{Token: "secret", Port: 7578},
 			protocol.ConsoleInfo{Protocol: "AMI IVTP", Endpoints: []protocol.Endpoint{ep("Video / input", "bmc.example.net:7578", "Plain TCP")},
-				Capabilities: []string{"Video", "Keyboard", "Pointer"}, LegacyTLS: true}},
-		{"AMI MegaRAC VSC", Launch{Legacy: true, Token: "secret", Port: 7578, HIDPort: 7582, CDPort: 5120}, false,
+				Capabilities: []string{"Video", "Keyboard", "Pointer"}}},
+		{"AMI MegaRAC VSC", Launch{Legacy: true, Token: "secret", Port: 7578, HIDPort: 7582, CDPort: 5120},
 			protocol.ConsoleInfo{Protocol: "AMI MegaRAC VSC", Endpoints: []protocol.Endpoint{ep("Video", "bmc.example.net:7578", "Plain TCP"), ep("Input", "bmc.example.net:7582", "TLS"),
 				ep("Media (advertised)", "bmc.example.net:5120", "Plain TCP")}, Capabilities: []string{"Video", "Keyboard", "Pointer", "Read-only ISO"}, Features: []string{protocol.FeatureMedia}}},
 	} {
-		q := p
-		q.LegacyTLS = c.legacy
-		if got := c.launch.ConsoleInfo(q); !reflect.DeepEqual(got, c.want) {
+		if got := c.launch.ConsoleInfo(p); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s:\n got %+v\nwant %+v", c.name, got, c.want)
 		}
 	}

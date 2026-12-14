@@ -31,9 +31,10 @@ diese Seite fasst das Wichtigste auf Deutsch zusammen.
 * **Volle Kontrolle:** Tastatur und Maus, Tastenkombinationen wie
   Strg+Alt+Entf, Einschalten, Ausschalten und Reset sowie ein ISO-Abbild als
   virtuelles CD-ROM (nur lesend), wo die Firmware eines anbietet.
-* **Von Haus aus sicher:** Passwörter bleiben in KWallet, TLS-Zertifikate
-  werden geprüft. HTTP-Login, altes TLS und unverschlüsselte Übertragung sind
-  ausdrückliche Ausnahmen, je Verbindung.
+* **Kommt drauf:** OldIPMI nimmt, was das BMC anbietet: alte TLS-Versionen und
+  Verfahren, selbst signierte, abgelaufene oder fremde Zertifikate, reines HTTP
+  und unverschlüsselte Konsolen. Vorher muss nichts eingeschaltet werden.
+  Passwörter bleiben in KWallet.
 * **Klare Fehler:** Jede Verbindung zeigt ihre Stufe, und eine gescheiterte
   sagt, warum und was zu prüfen ist.
 * **KI-Agenten:** Über `oldipmi-mcp` kann ein Agent wie Claude Code den
@@ -45,7 +46,7 @@ Unter **Einstellungen → KI-Agenten (MCP)** kannst du die Profilverwaltung
 separat freigeben. Danach kann ein Agent mit `list_profiles`, `create_profile`,
 `update_profile` und `delete_profile` Profile auflisten, anlegen, bearbeiten
 und löschen. Für Änderungen und Löschungen verwendet er die exakte Profil-ID.
-Erweiterte Einstellungen wie TLS-Ausnahmen und lokale Dateipfade bearbeitest
+Erweiterte Einstellungen wie Konsolenmodus und Client-Zertifikate bearbeitest
 du im Desktop-Fenster.
 
 `password` speichert ein Passwort in KWallet. `clear_password: true` entfernt

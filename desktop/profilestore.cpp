@@ -95,9 +95,10 @@ QVariantMap ProfileStore::save(const QVariantMap &p, const QString &password, bo
     return {};
   }
   QVariantMap clean, previous;
-  for (auto k : {"id", "name", "host", "username", "family", "http", "legacyTLS",
-                 "allowPlainConsole", "jnlpPath", "clientCert", "clientKey", "consoleMode",
-                 "lastConnected"})
+  // legacyTLS and allowPlainConsole of OldIPMI 0.7.0 and older are dropped:
+  // every connection allows what they allowed.
+  for (auto k : {"id", "name", "host", "username", "family", "http", "jnlpPath", "clientCert",
+                 "clientKey", "consoleMode", "lastConnected"})
     if (p.contains(k))
       clean[k] = p[k];
   clean["host"] = clean.value("host").toString().trimmed();

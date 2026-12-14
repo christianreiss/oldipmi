@@ -35,13 +35,9 @@
     "DNS": "dns",
     "Unreachable": "unreachable",
     "Refused": "refused",
-    "TLSName": "tls_name",
-    "TLSUnverified": "tls_unverified",
-    "TLSOld": "tls_old",
     "TLS": "tls",
     "Auth": "auth",
-    "TextMode": "text_mode",
-    "PlainConsole": "plain_console"
+    "TextMode": "text_mode"
   },
   "features": {
     "Media": "media"
@@ -53,7 +49,7 @@
   "fields": {
     "command": ["version", "id", "op", "profile", "password", "input", "path", "action"],
     "event": ["version", "id", "type", "state", "message", "mounted", "info", "stage", "code"],
-    "consoleInfo": ["protocol", "endpoints", "capabilities", "features", "protocolVersion", "companion", "legacyTLS"],
+    "consoleInfo": ["protocol", "endpoints", "capabilities", "features", "protocolVersion", "companion"],
     "endpoint": ["role", "address", "transport"],
     "input": ["usage", "down", "x", "y", "buttons", "wheel"]
   }

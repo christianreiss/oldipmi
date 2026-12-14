@@ -211,7 +211,6 @@
                     "features": [
                         "media"
                     ],
-                    "legacyTLS": false,
                     "protocol": "OldIPMI demo (synthetic, no network)",
                     "resolution": "1024 × 768"
                 },
@@ -425,7 +424,6 @@
                     "features": [
                         "media"
                     ],
-                    "legacyTLS": false,
                     "protocol": "OldIPMI demo (synthetic, no network)",
                     "resolution": "1024 × 768"
                 },
@@ -524,7 +522,6 @@
                     "features": [
                         "media"
                     ],
-                    "legacyTLS": false,
                     "protocol": "OldIPMI demo (synthetic, no network)",
                     "resolution": "1920 × 1080"
                 },

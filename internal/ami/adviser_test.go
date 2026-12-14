@@ -4,11 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"oldipmi/internal/protocol"
 	"oldipmi/internal/testkit"
-	"oldipmi/internal/transport"
 	"oldipmi/internal/video/ast"
 	"os"
 	"reflect"
@@ -69,7 +67,7 @@ func TestAdviserConsoleInfo(t *testing.T) {
 }
 
 func adviserProfile() protocol.Profile {
-	return protocol.Profile{Host: "127.0.0.1", Username: "admin", AllowPlainConsole: true}
+	return protocol.Profile{Host: "127.0.0.1", Username: "admin"}
 }
 
 func adviserLaunch(port int) Launch {
@@ -117,17 +115,6 @@ func TestAdviserSessionTranscript(t *testing.T) {
 	}
 	if !reflect.DeepEqual(stages, []string{"connecting"}) {
 		t.Fatal("stages", stages)
-	}
-}
-
-func TestAdviserRequiresPlainConsoleOptIn(t *testing.T) {
-	_, port := listen(t, nil)
-	p := adviserProfile()
-	p.AllowPlainConsole = false
-	c := client(p, adviserLaunch(port))
-	defer c.Close()
-	if err := c.attach(context.Background()); !errors.Is(err, transport.ErrPlainConsole) || c.wire != nil {
-		t.Fatalf("attach with plain console disabled: %v", err)
 	}
 }
 

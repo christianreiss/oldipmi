@@ -88,18 +88,16 @@ no window; everything else is derived from them:
   * *Welcome*: first run (New connection…, Try the demo console, the supported
     families) or "Select a connection".
   * *Selected connection*: a card with family, state chip, name, address (copy),
-    account, last connection, password and security facts, **Connect**, Edit… and
+    account, last connection and password facts, **Connect**, Edit… and
     More (Duplicate, Delete…), and the list's keyboard shortcuts.
   * *Setup*: the family inside a turning ring, "Opening *name*…", user@host and the
     elapsed time, the three stages (Logging in → Discovering console → Connecting)
     and Cancel.
   * *Failure*: "Step *n* of 3 · *stage*", a title naming what failed, the likely fix,
     **Try again** and Edit connection…, then the technical details (selectable,
-    Copy). A certificate that does not name the address asks to check the address
-    first. The legacy TLS option is suggested for a certificate that cannot be
-    verified, and when the BMC chose TLS 1.0 or 1.1, saying that it also skips
-    checking the certificate and name; any other TLS failure, a bare alert
-    included, gets a neutral hint. The option's switch says the same.
+    Copy). Certificates and old TLS versions are always accepted, so a TLS
+    failure points to a client certificate the BMC demands, or to the HTML5
+    console mode.
   * *Console*: the remote screen on the stage, an accent ring outside the picture
     while it has keyboard and mouse, and the status strip. *Copy screen image*
     (header, full-screen bar, Ctrl+Shift+C while released) puts the remote screen
@@ -126,8 +124,8 @@ no window; everything else is derived from them:
   fits whole; a notice wraps. *New / Edit connection* has console type tiles
   (arrow keys move between them; a drop-down in a short window), address, name,
   username and password, a KWallet switch, and collapsed *Advanced options* (console
-  mode, JNLP override, the three security exceptions with a warning, client
-  certificate). Ctrl+Enter saves and connects.
+  mode, JNLP override, client certificate). There are no security switches:
+  every connection takes what the BMC offers. Ctrl+Enter saves and connects.
 * **Settings** use the Kirigami Addons configuration window: General, AI agents
   (MCP), About.
 

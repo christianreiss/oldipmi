@@ -1,3 +1,11 @@
+// Old BMCs carry certificates and keys that today's Go refuses even when it
+// does not verify them: RSA keys under 1024 bits, SHA-1 handshake signatures
+// and negative serial numbers. OldIPMI takes them (internal/transport).
+//
+//go:debug rsa1024min=0
+//go:debug tlssha1=1
+//go:debug x509negativeserial=1
+
 package main
 
 import (

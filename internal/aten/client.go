@@ -53,7 +53,34 @@ func Connect(ctx context.Context, p protocol.Profile, password string) (c *Clien
 		return c, err
 	}
 	err = c.attach(ctx)
+	if err != nil && !c.launch.HTML5 && ctx.Err() == nil {
+		err = c.html5Instead(ctx, password, err)
+	}
 	return c, err
+}
+
+// html5Instead falls back to the HTML5 console after the Java iKVM console
+// failed with javaErr, as long as the console mode is Automatic. Many X10/X11
+// boards, for one, demand a Supermicro client certificate on the Java port
+// (TLS alert "handshake failure"); their HTML5 console needs none. The web
+// session is still logged in, and it authorizes the WebSocket.
+func (c *Client) html5Instead(ctx context.Context, password string, javaErr error) error {
+	if mode, _ := c.p.ConsoleModeValue(); mode != protocol.ConsoleAuto || c.p.JNLPPath != "" {
+		return javaErr
+	}
+	if c.wire != nil {
+		c.wire.Close()
+		c.wire = nil
+	}
+	l, err := c.web.html5(ctx, password)
+	if err == nil {
+		c.launch = l
+		err = c.attach(ctx)
+	}
+	if err != nil {
+		return fmt.Errorf("the Java iKVM console failed: %w; the HTML5 console failed as well: %w", javaErr, err)
+	}
+	return nil
 }
 
 // attach dials the console described by c.launch and runs the handshake.

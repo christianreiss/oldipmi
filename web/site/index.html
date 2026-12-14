@@ -90,9 +90,9 @@
           offers virtual media, and install from it.</p>
       </article>
       <article class="card">
-        <h3>Safe by default</h3>
-        <p>Passwords stay in KWallet, TLS certificates are verified. Old TLS, HTTP login and
-          unencrypted transport are explicit exceptions, per connection.</p>
+        <h3>Gets you in</h3>
+        <p>Old TLS, self-signed or expired certificates, plain HTTP, unencrypted consoles:
+          OldIPMI takes what the BMC offers, with nothing to switch on first.</p>
       </article>
       <article class="card">
         <h3>Clear failures</h3>
@@ -296,8 +296,8 @@
       </article>
       <article class="card">
         <h3>Transport</h3>
-        <p>Certificates are verified. A connection the policy refuses sends no credentials, and
-          every exception is visible on its connection.</p>
+        <p>Reaching the BMC comes first: certificates are not checked, and old TLS and plain
+          transport are used when the BMC offers nothing else. Keep BMCs on a trusted network.</p>
       </article>
       <article class="card">
         <h3>Your BMC stays as it is</h3>

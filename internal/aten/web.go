@@ -106,14 +106,10 @@ func (w *web) login(ctx context.Context, password string) (l Launch, err error) 
 		w.cgi = false
 		return w.redfishLaunch(ctx, password, true)
 	case err != nil:
-		return Launch{}, fmt.Errorf("the BMC web login (/cgi/login.cgi) failed: %w; check the hostname and this profile's HTTP / legacy TLS options", err)
+		return Launch{}, fmt.Errorf("the BMC web login (/cgi/login.cgi) failed: %w; check the hostname", err)
 	}
 	if !w.hasSession() {
-		hint := ""
-		if w.p.HTTP {
-			hint = "; if the credentials are correct, disable HTTP login for this profile (the BMC may issue its session cookie only over HTTPS)"
-		}
-		return Launch{}, protocol.Mark(protocol.CodeAuth, fmt.Errorf("the BMC did not open a web session: the account or password was rejected, the account lacks web access, or it is locked after failed attempts; check the credentials in the BMC web interface%s", hint))
+		return Launch{}, protocol.Mark(protocol.CodeAuth, fmt.Errorf("the BMC did not open a web session: the account or password was rejected, the account lacks web access, or it is locked after failed attempts; check the credentials in the BMC web interface"))
 	}
 	protocol.Report(ctx, protocol.StageDiscovering, nil)
 	if mode == protocol.ConsoleHTML5 {
@@ -243,10 +239,10 @@ func (w *web) html5FromPage(b []byte) (Launch, bool) {
 		cookie = append(cookie, c.Name+"="+c.Value)
 	}
 	port := 443
-	if w.p.HTTP {
+	if w.Plain() {
 		port = 80
 	}
-	return Launch{HTML5: true, Token: string(m[1]), Cookie: strings.Join(cookie, "; "), Port: port, Secure: !w.p.HTTP}, true
+	return Launch{HTML5: true, Token: string(m[1]), Cookie: strings.Join(cookie, "; "), Port: port, Secure: !w.Plain()}, true
 }
 
 // redfishLaunch opens a Redfish session and follows the Supermicro iKVM
@@ -257,7 +253,7 @@ func (w *web) redfishLaunch(ctx context.Context, password string, login bool) (L
 	res, e := w.Do(ctx, "POST", redfishSessions, body, "application/json", false)
 	switch {
 	case e != nil:
-		return Launch{}, fmt.Errorf("the Redfish login failed: %w; check the hostname and this profile's HTTP / legacy TLS options", e)
+		return Launch{}, fmt.Errorf("the Redfish login failed: %w; check the hostname", e)
 	case res.Status == 401 || res.Status == 403:
 		return Launch{}, protocol.Mark(protocol.CodeAuth, fmt.Errorf("the BMC rejected the account or password (Redfish HTTP %d); check the credentials and that the account may use Redfish", res.Status))
 	case res.Status == 404 || res.Status == 405:

@@ -42,7 +42,7 @@ func TestEmptyCookieDoesNotShadowSession(t *testing.T) {
 		io.WriteString(rw, "<jnlp><application-desc main-class='aten'/></jnlp>")
 	}))
 	defer srv.Close()
-	w, err := NewWeb(Policy{Host: "127.0.0.1", LegacyTLS: true})
+	w, err := NewWeb(Policy{Host: "127.0.0.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,5 +55,50 @@ func TestEmptyCookieDoesNotShadowSession(t *testing.T) {
 	}
 	if seen != "SID=real-session" {
 		t.Fatalf("cookie header %q", seen)
+	}
+}
+
+// The first request falls back to the other transport when the BMC cannot be
+// reached at all the preferred way, and the session stays with what worked.
+// A BMC that answers, even with an error status, is not left, and a Base set
+// from outside (as tests do) does not fall back.
+func TestWebFallsBackToTheOtherTransport(t *testing.T) {
+	plain := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { io.WriteString(rw, "ok") }))
+	defer plain.Close()
+	httpsBase := "https://" + plain.Listener.Addr().String()
+	w, _ := NewWeb(Policy{Host: "127.0.0.1"})
+	w.Base, w.other = httpsBase, plain.URL // as NewWeb pairs them for a host
+	if b, err := w.Request(context.Background(), "GET", "/", nil, false); err != nil || string(b) != "ok" {
+		t.Fatal(b, err)
+	}
+	if !w.Plain() || w.Base != plain.URL {
+		t.Fatalf("base %q", w.Base)
+	}
+
+	status := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { rw.WriteHeader(404) }))
+	defer status.Close()
+	w, _ = NewWeb(Policy{Host: "127.0.0.1"})
+	w.Base, w.other = status.URL, otherScheme(status.URL)
+	if _, err := w.Request(context.Background(), "GET", "/", nil, false); HTTPStatus(err) != 404 || w.Plain() {
+		t.Fatalf("error %v, base %q", err, w.Base)
+	}
+
+	w, _ = NewWeb(Policy{Host: "127.0.0.1"})
+	w.Base = httpsBase
+	if _, err := w.Request(context.Background(), "GET", "/", nil, false); err == nil || w.Plain() {
+		t.Fatalf("error %v, base %q", err, w.Base)
+	}
+
+	for _, c := range []struct {
+		http        bool
+		base, other string
+	}{
+		{false, "https://bmc.example", "http://bmc.example"},
+		{true, "http://bmc.example", "https://bmc.example"},
+	} {
+		w, _ := NewWeb(Policy{Host: "bmc.example", HTTP: c.http})
+		if w.Base != c.base || w.other != c.other {
+			t.Errorf("HTTP %v: base %q, other %q", c.http, w.Base, w.other)
+		}
 	}
 }

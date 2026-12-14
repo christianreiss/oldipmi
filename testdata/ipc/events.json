@@ -6,8 +6,7 @@
     "endpoints": [{"role": "Console", "address": "bmc1.example.net:443", "transport": "TLS (WebSocket)"}],
     "capabilities": ["Video", "Keyboard", "Pointer"],
     "protocolVersion": "055.008",
-    "companion": true,
-    "legacyTLS": true
+    "companion": true
   }},
   {"version": 1, "type": "state", "state": "connected"},
   {"version": 1, "id": 2, "type": "ok"},
@@ -22,7 +21,6 @@
     "endpoints": [{"role": "Video / input", "address": "bmc2.example.net:7578", "transport": "TLS"},
                   {"role": "Media (advertised)", "address": "bmc2.example.net:5120", "transport": "TLS"}],
     "capabilities": ["Video", "Keyboard", "Pointer", "Read-only ISO"],
-    "features": ["media"],
-    "legacyTLS": false
+    "features": ["media"]
   }}
 ]

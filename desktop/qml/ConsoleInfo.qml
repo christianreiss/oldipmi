@@ -77,11 +77,6 @@ QQC2.ScrollView {
             Layout.leftMargin: Math.round(Theme.gu * 0.9)
             Layout.rightMargin: Math.round(Theme.gu * 0.9)
         }
-        NoticeBox {
-            visible: !!Controller.consoleInfo.legacyTLS
-            Layout.margins: Math.round(Theme.gu * 0.9)
-            text: "Legacy TLS is enabled; the BMC certificate is not verified."
-        }
         Item { Layout.preferredHeight: Math.round(Theme.gu * 0.4) }
     }
 }

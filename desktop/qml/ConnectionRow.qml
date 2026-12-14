@@ -165,25 +165,13 @@ ColumnLayout {
                 }
             }
 
-            // One fixed slot: the security shield at rest, the row's action
-            // on hover or when current. Only faded, never re-laid out, so the
-            // row does not jump under the pointer.
+            // One fixed slot for the row's action on hover or when current.
+            // Only faded, never re-laid out, so the row does not jump under
+            // the pointer.
             Item {
                 Layout.preferredWidth: actionButton.size
                 Layout.preferredHeight: actionButton.size
                 Layout.alignment: Qt.AlignVCenter
-                Kirigami.Icon {
-                    anchors.centerIn: parent
-                    visible: !entry.open && !row.showActions && Format.exceptions(entry.profile) !== ""
-                    width: Kirigami.Units.iconSizes.small
-                    height: width
-                    source: "security-medium"
-                    color: Theme.toneText(Theme.warning, Theme.sidebar)
-                    isMask: true
-                    QQC2.ToolTip.visible: exceptionsHover.hovered
-                    QQC2.ToolTip.text: "Security exceptions: " + Format.exceptions(entry.profile)
-                    HoverHandler { id: exceptionsHover }
-                }
                 IconButton {
                     id: actionButton
                     anchors.fill: parent

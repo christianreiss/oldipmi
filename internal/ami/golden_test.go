@@ -60,7 +60,7 @@ func TestIVTPGoldenFrames(t *testing.T) {
 		}
 		return nil
 	})
-	c := client(protocol.Profile{Host: "127.0.0.1", Username: "admin", LegacyTLS: true},
+	c := client(protocol.Profile{Host: "127.0.0.1", Username: "admin"},
 		Launch{Token: "ivtp-token", Port: port, Secure: true})
 	defer c.Close()
 	var stages []string
@@ -215,7 +215,7 @@ func TestVSCGoldenFrames(t *testing.T) {
 		return nil
 	})
 	inputDone := accept(input, true, prelogin, nil)
-	c := client(protocol.Profile{Host: "127.0.0.1", Username: "admin", LegacyTLS: true, AllowPlainConsole: true},
+	c := client(protocol.Profile{Host: "127.0.0.1", Username: "admin"},
 		Launch{Legacy: true, Token: "vsc-token", Cookie: "cookie-1", Port: videoPort, HIDPort: inputPort})
 	defer c.Close()
 	var stages []string

@@ -27,9 +27,10 @@ window. It needs no Java, browser, container or VNC bridge.
 * **Full control:** keyboard and mouse, key combinations such as Ctrl+Alt+Del,
   power on, off and reset, and a read-only ISO image as a virtual CD-ROM where
   the firmware offers one.
-* **Safe by default:** passwords stay in KWallet and TLS certificates are
-  verified. HTTP login, old TLS and unencrypted transport are explicit
-  exceptions, per connection.
+* **Gets you in:** OldIPMI takes whatever the BMC offers: old TLS versions and
+  ciphers, self-signed, expired or foreign certificates, plain HTTP and
+  unencrypted consoles. There is nothing to switch on first. Passwords stay in
+  KWallet.
 * **Clear failures:** every connection shows its stage, and a failed one says
   why and what to check.
 * **AI agents:** with `oldipmi-mcp`, an agent such as Claude Code can look at
@@ -106,11 +107,11 @@ The window has two panes (see [DESIGN.md](DESIGN.md)):
   keys move between them; a drop-down in a short window), BMC address (a pasted URL
   is reduced to its host), name, username, password and *Remember password in
   KWallet*. **Advanced options** hold
-  the Supermicro console mode, a JNLP endpoint override, the per-host security
-  exceptions and client certificates; a profile with exceptions opens them.
+  the Supermicro console mode, a JNLP endpoint override and client
+  certificates; a profile that uses them opens them.
   **Save and Connect** (Ctrl+Enter) saves and opens the console in one step.
 * The **console pane** (right) shows the selected connection (its account, last
-  connection, password and security settings, with **Connect**), then the setup
+  connection and password, with **Connect**), then the setup
   progress **Logging in → Discovering console → Connecting** with the elapsed time,
   then the remote screen on a dark stage. Cancel interrupts setup. A failure names
   the step and the cause, suggests the likely fix and shows the technical details
@@ -165,10 +166,24 @@ executed or used to fetch code. Every connection logs in and obtains a fresh ses
 
 ## Transport compatibility
 
-TLS verification is enabled by default. HTTP login, unverified/legacy TLS and
-plain console/media transport are separate per-host exceptions, off by default
-for new profiles. The legacy TLS exception also allows obsolete RSA/3DES suites
-when required. No BMC TLS configuration, clocks or firmware are changed by OldIPMI.
+OldIPMI is for the moment a server has stopped, so reaching the BMC comes first,
+and there are no switches to flip:
+
+* **TLS** from version 1.0, with every cipher suite Go still implements (RSA key
+  exchange, 3DES and RC4 included), RSA keys under 1024 bits and SHA-1
+  signatures. The BMC's certificate is not checked: self-signed, expired and
+  foreign certificates are all accepted.
+* **Web interface:** HTTPS first. If the BMC cannot be reached that way at all
+  (refused, TLS fails), OldIPMI tries plain HTTP, and the other way round for a
+  profile of 0.7.0 or older that had *Log in over plain HTTP* on.
+* **Consoles and virtual media** that the BMC offers only unencrypted are used
+  as they are.
+
+Keep the BMCs on a management network you trust: OldIPMI cannot tell a BMC from
+an impostor. No BMC TLS configuration, clocks or firmware are changed by OldIPMI.
+Profiles of 0.7.0 and older keep working; their `legacyTLS` and
+`allowPlainConsole` keys are ignored and dropped the next time the profile is
+saved.
 
 ### Supermicro (ATEN) generations
 
@@ -181,30 +196,30 @@ login attempt. A rejected password is reported in the Login stage.
 *Console mode* (Advanced options, profile key `consoleMode`): **Automatic** tries
 the Java iKVM (`ikvm`, then `man_ikvm` JNLP; 8-, 10- and 22-argument layouts) and
 falls back to the HTML5 console when the JNLP URL answers 404 *or* a web page
-because Java is disabled; **Java iKVM** never falls back; **HTML5** skips the JNLP.
+because Java is disabled, and when the Java console itself fails, such as on a
+board whose Java port demands a client certificate; **Java iKVM** never falls
+back; **HTML5** skips the JNLP.
 The console info then shows "ATEN HTML5"; virtual media is not available there.
 When the HTML5 page is missing, or `login.cgi` is gone (X12/X13, AST2600), OldIPMI
 uses a Redfish session and the Supermicro IKVM resource (experimental, see below).
 OldIPMI never changes the BMC's Java/HTML5 preference.
 Some X10/X11 firmware requires a Supermicro client certificate on the Java iKVM
-port (5900; TLS alert "handshake failure"), which OldIPMI does not ship: set such
-profiles to **HTML5**.
+port (5900; TLS alert "handshake failure"), which OldIPMI does not ship. In
+**Automatic** mode OldIPMI then uses the HTML5 console.
 
 Older AMI systems may have plain video and an always-TLS HID channel. On the
-verified Lab-AMI generation, select AMI and explicitly enable HTTP login,
-legacy/unverified TLS and plain console/media. Passwords/tokens never appear in
+verified Lab-AMI generation, select AMI. Passwords/tokens never appear in
 command-line arguments, profile files or diagnostic output.
 
 AMI MegaRAC firmware of the adviser generation (ASUS ASMB4, for one) hands out a
 JNLP with seven positional arguments and runs its console as plain TCP on port
-7578. On an isolated management network, select AMI and explicitly enable
-plain console/media for this host. The console's JNLP session values, video and
-input travel without TLS. Web login keeps its own transport settings. OldIPMI
+7578. Select AMI. The console's JNLP session values, video and input travel
+without TLS. Web login keeps its own transport settings. OldIPMI
 moves the pointer in the mode the BMC announces (absolute or relative) and
 immediately disconnects when the BMC announces unsupported keyboard/mouse
 encryption. This console does not offer virtual media.
 
-For verified Lab-Avocent, select Dell iDRAC (Avocent) and enable legacy/unverified TLS.
+For verified Lab-Avocent, select Dell iDRAC (Avocent).
 Avocent ISO media and packet-134 video are not implemented; the ISO
 action is not offered for that family. Cisco uses port 2068, Dell uses port 5900.
 

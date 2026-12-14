@@ -93,7 +93,7 @@ func TestHTML5ConsoleSession(t *testing.T) {
 	defer srv.Close()
 	host, portStr, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "https://"))
 	port, _ := strconv.Atoi(portStr)
-	p := protocol.Profile{Host: host, Family: "aten", LegacyTLS: true}
+	p := protocol.Profile{Host: host, Family: "aten"}
 	l := Launch{HTML5: true, Token: "tok-123", Cookie: "SID=abc", Port: port, Secure: true}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

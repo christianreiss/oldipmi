@@ -56,15 +56,11 @@ private slots:
                              << "The BMC did not answer";
     QTest::newRow("refused") << "Console connection failed: dial tcp 192.0.2.10:5900: connect: connection refused"
                              << "The BMC refused the connection";
-    // Go wraps a name mismatch in "failed to verify certificate": the name rule wins.
-    QTest::newRow("name mismatch") << "Login failed: tls: failed to verify certificate: x509: certificate is "
-                                      "valid for bmc.local, not bmc.example.net"
-                                   << "The BMC's certificate does not name this address";
+    // Old certificates and TLS versions are accepted; what remains is a TLS
+    // failure, such as a BMC that demands a client certificate.
     QTest::newRow("unknown authority") << "Login failed: tls: failed to verify certificate: x509: certificate "
                                           "signed by unknown authority"
-                                       << "The BMC's certificate cannot be verified";
-    QTest::newRow("tls 1.0") << "Login failed: tls: server selected unsupported protocol version 301"
-                             << "The BMC uses an old TLS version";
+                                       << "The secure connection (TLS) to the BMC failed";
     QTest::newRow("tls 1.3") << "Login failed: tls: server selected unsupported protocol version 304"
                              << "The secure connection (TLS) to the BMC failed";
     QTest::newRow("handshake") << "Console connection failed: remote error: tls: handshake failure"
@@ -74,9 +70,6 @@ private slots:
     QTest::newRow("text mode") << "Console connection failed: unsupported video format: this BMC is in "
                                   "text mode (Cisco IMC RLE text), which OldIPMI cannot draw yet"
                                << "The server's screen is in text mode";
-    QTest::newRow("plain console") << "Console connection failed: BMC requests an unencrypted console; "
-                                      "enable this host's plain-console option explicitly"
-                                   << "This BMC offers only an unencrypted console";
     QTest::newRow("no hint") << "Console discovery failed: the BMC sent an unexpected reply" << "";
   }
   void errorHint() {

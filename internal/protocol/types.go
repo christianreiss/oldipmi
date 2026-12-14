@@ -12,16 +12,17 @@ import (
 const MaxPayload = 16 << 20
 
 type Profile struct {
-	Name              string `json:"name"`
-	Host              string `json:"host"`
-	Family            string `json:"family"`
-	Username          string `json:"username"`
-	HTTP              bool   `json:"http"`
-	LegacyTLS         bool   `json:"legacyTLS"`
-	AllowPlainConsole bool   `json:"allowPlainConsole"`
-	JNLPPath          string `json:"jnlpPath,omitempty"`
-	ClientCert        string `json:"clientCert,omitempty"`
-	ClientKey         string `json:"clientKey,omitempty"`
+	Name     string `json:"name"`
+	Host     string `json:"host"`
+	Family   string `json:"family"`
+	Username string `json:"username"`
+	// HTTP tries the web interface over plain HTTP before HTTPS. Profiles
+	// of OldIPMI 0.7.0 and older also carry legacyTLS and allowPlainConsole,
+	// which every connection now allows; they are ignored.
+	HTTP       bool   `json:"http"`
+	JNLPPath   string `json:"jnlpPath,omitempty"`
+	ClientCert string `json:"clientCert,omitempty"`
+	ClientKey  string `json:"clientKey,omitempty"`
 	// ConsoleMode selects the ATEN / Supermicro console: "" or "auto" tries
 	// the Java iKVM and falls back to HTML5, "java" and "html5" force one.
 	ConsoleMode string `json:"consoleMode,omitempty"`
@@ -109,10 +110,9 @@ type Power interface {
 	Power(context.Context, PowerAction) error
 }
 
-// Policy is what p allows its connections.
+// Policy is how p reaches its BMC.
 func (p Profile) Policy() transport.Policy {
-	return transport.Policy{Host: p.Host, HTTP: p.HTTP, LegacyTLS: p.LegacyTLS, AllowPlainConsole: p.AllowPlainConsole,
-		ClientCert: p.ClientCert, ClientKey: p.ClientKey}
+	return transport.Policy{Host: p.Host, HTTP: p.HTTP, ClientCert: p.ClientCert, ClientKey: p.ClientKey}
 }
 func Read(r io.Reader, n int) ([]byte, error) {
 	if n < 0 || n > MaxPayload {

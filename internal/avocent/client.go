@@ -79,7 +79,7 @@ func Connect(ctx context.Context, p protocol.Profile, password string) (c *Clien
 		return c, e
 	}
 	protocol.Report(ctx, protocol.StageDiscovering, nil)
-	info := protocol.ConsoleInfo{Protocol: "Avocent APCP", LegacyTLS: p.LegacyTLS,
+	info := protocol.ConsoleInfo{Protocol: "Avocent APCP",
 		ProtocolVersion: fmt.Sprintf("%d.%d", s.Setup.VersionMajor, s.Setup.VersionMinor),
 		Companion:       s.KVMLoginResponse.NeedsCompanion,
 		Endpoints:       []protocol.Endpoint{protocol.ConsoleEndpoint("Console", p.Host, port, true)},

@@ -65,25 +65,22 @@ func TestConsoleInfoPerLaunch(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		launch Launch
-		legacy bool
 		want   protocol.ConsoleInfo
 	}{
-		{"Java", Launch{Token: "secret", PasswordToken: "secret", Port: 5900, Secure: true, CDPort: 623}, false,
+		{"Java", Launch{Token: "secret", PasswordToken: "secret", Port: 5900, Secure: true, CDPort: 623},
 			protocol.ConsoleInfo{Protocol: "ATEN RFB", Endpoints: []protocol.Endpoint{ep("Video / input", "bmc.example.net:5900", "TLS"), ep("Media (advertised)", "bmc.example.net:623", "Plain TCP")},
 				Capabilities: []string{"Video", "Keyboard", "Pointer", "Read-only ISO"}, Features: []string{protocol.FeatureMedia}}},
-		{"HTML5", Launch{HTML5: true, Token: "secret", Cookie: "secret", Port: 443, Secure: true}, false,
+		{"HTML5", Launch{HTML5: true, Token: "secret", Cookie: "secret", Port: 443, Secure: true},
 			protocol.ConsoleInfo{Protocol: "ATEN HTML5 (AST2100 over WebSocket)", Endpoints: []protocol.Endpoint{ep("Video / input", "bmc.example.net:443", "TLS (WebSocket)")},
 				Capabilities: []string{"Video", "Keyboard", "Pointer", "Power"}}},
-		{"HTML5 over HTTP", Launch{HTML5: true, Token: "secret", Port: 80}, false,
+		{"HTML5 over HTTP", Launch{HTML5: true, Token: "secret", Port: 80},
 			protocol.ConsoleInfo{Protocol: "ATEN HTML5 (AST2100 over WebSocket)", Endpoints: []protocol.Endpoint{ep("Video / input", "bmc.example.net:80", "Plain TCP (WebSocket)")},
 				Capabilities: []string{"Video", "Keyboard", "Pointer", "Power"}}},
-		{"Redfish", Launch{HTML5: true, Redfish: true, Token: "secret", Port: 443, Secure: true}, true,
+		{"Redfish", Launch{HTML5: true, Redfish: true, Token: "secret", Port: 443, Secure: true},
 			protocol.ConsoleInfo{Protocol: "ATEN HTML5 (AST2100 over WebSocket), discovered via Redfish", Endpoints: []protocol.Endpoint{ep("Video / input", "bmc.example.net:443", "TLS (WebSocket)")},
-				Capabilities: []string{"Video", "Keyboard", "Pointer", "Power"}, LegacyTLS: true}},
+				Capabilities: []string{"Video", "Keyboard", "Pointer", "Power"}}},
 	} {
-		q := p
-		q.LegacyTLS = c.legacy
-		if got := c.launch.ConsoleInfo(q); !reflect.DeepEqual(got, c.want) {
+		if got := c.launch.ConsoleInfo(p); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s:\n got %+v\nwant %+v", c.name, got, c.want)
 		}
 	}

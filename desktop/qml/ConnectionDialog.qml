@@ -23,7 +23,7 @@ AppDialog {
 
     // Opens the advanced options and scrolls them into view once they are laid
     // out: after the toggle, and in the screenshot tour. A profile with
-    // exceptions opens them without scrolling, so its name and address stay first.
+    // advanced options opens them without scrolling, so its name and address stay first.
     property bool revealPending: false
     function revealAdvanced() {
         showAdvanced = true;
@@ -77,16 +77,12 @@ AppDialog {
         passwordField.text = "";
         rememberSwitch.checked = p.remember === undefined ? AppSettings.rememberPasswords : !!p.remember;
         advancedSection.modeIndex = Math.max(0, advancedSection.modes.findIndex(m => m.id === (p.consoleMode || "auto")));
-        advancedSection.http = !!p.http;
-        advancedSection.legacyTLS = !!p.legacyTLS;
-        advancedSection.plainConsole = !!p.allowPlainConsole;
         advancedSection.jnlpPath = p.jnlpPath || "";
         advancedSection.certPath = p.clientCert || "";
         advancedSection.keyPath = p.clientKey || "";
         error = "";
         revealPending = false;
-        showAdvanced = advancedSection.http || advancedSection.legacyTLS || advancedSection.plainConsole
-                       || !!advancedSection.jnlpPath || !!advancedSection.certPath || advancedSection.modeIndex > 0;
+        showAdvanced = !!advancedSection.jnlpPath || !!advancedSection.certPath || advancedSection.modeIndex > 0;
         open();
         (editing || hostField.text !== "" ? nameField : hostField).forceActiveFocus();
     }
@@ -105,9 +101,6 @@ AppDialog {
         p.family = family;
         p.username = account ? userField.text : "";
         p.remember = rememberSwitch.checked;
-        p.http = advancedSection.http;
-        p.legacyTLS = advancedSection.legacyTLS;
-        p.allowPlainConsole = advancedSection.plainConsole;
         // A family this version knows says which console options apply; an
         // unknown one keeps its stored options.
         if (familyIndex >= 0) {
@@ -292,7 +285,7 @@ AppDialog {
                     Layout.fillWidth: true
                 }
                 QQC2.Label {
-                    text: "Console mode, security exceptions, client certificates"
+                    text: "Console mode, client certificates"
                     font.pointSize: Theme.small
                     color: Theme.muted
                     wrapMode: Text.Wrap

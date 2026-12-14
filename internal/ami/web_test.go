@@ -58,7 +58,7 @@ func amiLogin(t *testing.T, p protocol.Profile, answer map[string]string) (Launc
 	bmc := &amiBMC{answer: answer}
 	srv := httptest.NewTLSServer(bmc)
 	defer srv.Close()
-	p.Host, p.Family, p.Username, p.LegacyTLS = "127.0.0.1", "ami", "admin", true
+	p.Host, p.Family, p.Username = "127.0.0.1", "ami", "admin"
 	w, err := newWeb(p)
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestAMIWebLoginFailures(t *testing.T) {
 }
 
 func TestFreshLoginDiscoveryAndSafeInfo(t *testing.T) {
-	p := protocol.Profile{Host: "bmc.example", Family: "ami", LegacyTLS: true}
+	p := protocol.Profile{Host: "bmc.example", Family: "ami"}
 	var tokens []string
 	for attempt := 1; attempt <= 2; attempt++ {
 		w, _ := newWeb(p)

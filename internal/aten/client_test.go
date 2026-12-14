@@ -72,7 +72,7 @@ func TestNativeSessionHandshakeFrameAndCancellation(t *testing.T) {
 		t.Fatal(e)
 	}
 	// Past the web login: the same path Connect takes once the BMC has handed out the launch file.
-	c := &Client{p: protocol.Profile{Host: "127.0.0.1", AllowPlainConsole: true}, controlling: true, launch: launch}
+	c := &Client{p: protocol.Profile{Host: "127.0.0.1"}, controlling: true, launch: launch}
 	defer c.Close()
 	if e := c.attach(ctx); e != nil {
 		t.Fatal(e)

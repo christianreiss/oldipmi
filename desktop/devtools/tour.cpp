@@ -34,9 +34,9 @@ QString writeTourProfiles() {
                   {"username", "ADMIN"}, {"family", "ami"}, {"remember", false},
                   {"lastConnected", testNow.addSecs(-2 * 3600).toString(Qt::ISODate)}},
       QJsonObject{{"id", "tour-aten"}, {"name", "Lab-ATEN"}, {"host", "lab-aten.example.net"},
-                  {"username", "ADMIN"}, {"family", "aten"}, {"remember", false}},
+                  {"username", "ADMIN"}, {"family", "aten"}, {"consoleMode", "html5"}, {"remember", false}},
       QJsonObject{{"id", "tour-avocent"}, {"name", "Lab-Avocent"}, {"host", "lab-avocent.example.net"},
-                  {"username", "root"}, {"family", "avocent"}, {"legacyTLS", true}, {"remember", false}}};
+                  {"username", "root"}, {"family", "avocent"}, {"remember", false}}};
   const QByteArray data =
       QJsonDocument(QJsonObject{{"version", 1}, {"defaultsVersion", 1}, {"profiles", profiles}}).toJson();
   QFile f(path);
@@ -377,18 +377,19 @@ int runScreenshotTour(QApplication &app, QQmlApplicationEngine &engine, Controll
          closePopups();
          controller.connectHost(controller.hosts().first().toMap(), {});
        }, 700, [=] { return popupOpen("credentialsDialog"); }},
-      // Editing a profile with security exceptions opens the advanced options;
+      // Editing a profile with advanced options (a console mode) opens them;
       // scrolled to them, so a small window shows the controls themselves.
       {"10e-advanced", [=, &controller] {
          invoke(find("credentialsDialog"), "reject"); // Cancel, as the user would
          closePopups();
          const auto hosts = controller.hosts();
-         auto legacy = std::find_if(hosts.cbegin(), hosts.cend(),
-                                    [](const QVariant &h) { return h.toMap().value("legacyTLS").toBool(); });
-         if (legacy == hosts.cend())
-           problem("no connection with legacy TLS");
+         auto advanced = std::find_if(hosts.cbegin(), hosts.cend(), [](const QVariant &h) {
+           return h.toMap().value("consoleMode").toString() == "html5";
+         });
+         if (advanced == hosts.cend())
+           problem("no connection with a console mode");
          else
-           call("editConnection", *legacy);
+           call("editConnection", *advanced);
        }, 700, [=] {
          auto *d = popup("connectionDialog");
          if (!d || !d->property("opened").toBool())

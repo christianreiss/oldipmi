@@ -41,7 +41,7 @@ func session(t *testing.T, family string, port int, video [][]byte, frames int) 
 	f := &fakeBMC{ssl: true, major: 1, cert: selfSigned(t), video: video}
 	done := f.serve(ln)
 	var g progress
-	s, err := Connect(g.ctx(t), protocol.Profile{Host: host, Family: family, Username: "root", LegacyTLS: true}, "calvin")
+	s, err := Connect(g.ctx(t), protocol.Profile{Host: host, Family: family, Username: "root"}, "calvin")
 	if err != nil {
 		t.Fatal(err)
 	}

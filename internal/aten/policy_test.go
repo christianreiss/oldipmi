@@ -9,7 +9,6 @@ import (
 	"oldipmi/internal/protocol"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -18,38 +17,21 @@ import (
 )
 
 // The ATEN side of the transport policy (see internal/protocol/policy_test.go):
-// the web login checks the BMC's certificate before it sends the password, the
-// HTML5 console's WebSocket uses TLS unless the profile logs in over plain
-// HTTP, it checks the BMC's certificate unless legacy TLS is on, and the web
-// session cookie never goes over a connection that fails that policy. The ISO
-// media channel is plain TCP, so it needs the plain-console option.
+// the web login and the HTML5 console's WebSocket take any certificate the
+// BMC has, the WebSocket uses TLS unless the web login fell back to plain
+// HTTP, and the ISO media channel is plain TCP.
 
-// Without legacy TLS the web login checks the BMC's certificate, and fails in
-// the login stage before a request (and so the password) reaches the BMC.
-func TestWebLoginChecksTheCertificateBeforeCredentials(t *testing.T) {
+// The web login accepts the BMC's self-signed certificate and logs in.
+func TestWebLoginAcceptsAnyCertificate(t *testing.T) {
 	bmc := &smBMC{t: t}
 	srv := httptest.NewTLSServer(bmc)
 	defer srv.Close()
 	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
 	w, _ := newWeb(protocol.Profile{Host: "127.0.0.1", Family: "aten", Username: "admin"})
 	w.Base = srv.URL
-	var stages []string
-	ctx := protocol.WithProgress(context.Background(), func(p protocol.Progress) { stages = append(stages, p.Stage) })
-	_, err := w.login(ctx, "do-not-log")
-	msg := "<nil>"
-	if err != nil {
-		msg = strings.ReplaceAll(err.Error(), srv.Listener.Addr().String(), "BMC")
-	}
-	prefix := `the BMC web login (/cgi/login.cgi) failed: BMC HTTP transport failed: Post "https://BMC/cgi/login.cgi": `
-	if !strings.HasPrefix(msg, prefix) || !strings.HasSuffix(msg, "; check the hostname and this profile's HTTP / legacy TLS options") ||
-		!strings.Contains(msg, "unknown authority") {
-		t.Fatalf("error %q", msg)
-	}
-	if len(bmc.hits) != 0 {
-		t.Fatal("requests reached the BMC:", bmc.hits)
-	}
-	if !reflect.DeepEqual(stages, []string{"logging_in"}) {
-		t.Fatal("stages", stages)
+	w.login(context.Background(), "secret")
+	if len(bmc.hits) == 0 {
+		t.Fatal("the login did not reach the BMC")
 	}
 }
 
@@ -79,10 +61,8 @@ func TestHTML5WebSocketPolicy(t *testing.T) {
 		profile protocol.Profile
 		err     string // the exact error, or a part of Go's TLS error
 	}{
-		{"wss", true, true, protocol.Profile{LegacyTLS: true}, ""},
-		{"wss, certificate checked", true, true, protocol.Profile{}, "unknown authority"},
-		{"ws with the HTTP option", false, false, protocol.Profile{HTTP: true}, ""},
-		{"ws without the HTTP option", false, false, protocol.Profile{AllowPlainConsole: true}, "unencrypted console not permitted"},
+		{"wss, self-signed certificate", true, true, protocol.Profile{}, ""},
+		{"ws, after a plain HTTP login", false, false, protocol.Profile{}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cookie := make(chan string, 1)
@@ -132,21 +112,9 @@ func TestHTML5WebSocketPolicy(t *testing.T) {
 			}
 		})
 	}
-	// Refused before connecting at all.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	l := launch
-	l.Port = ln.Addr().(*net.TCPAddr).Port
-	if _, err := dialHTML5(context.Background(), protocol.Profile{Host: "127.0.0.1"}, l); err == nil || err.Error() != "unencrypted console not permitted" {
-		t.Fatal(err)
-	}
-	noConnection(t, ln)
 }
 
-func TestISOMediaNeedsThePlainConsoleOption(t *testing.T) {
+func TestISOMediaChannel(t *testing.T) {
 	dir := t.TempDir()
 	iso, short := filepath.Join(dir, "boot.iso"), filepath.Join(dir, "short.iso")
 	if os.WriteFile(iso, make([]byte, 4096), 0o600) != nil || os.WriteFile(short, make([]byte, 100), 0o600) != nil {
@@ -163,8 +131,7 @@ func TestISOMediaNeedsThePlainConsoleOption(t *testing.T) {
 		profile    protocol.Profile
 		err        string
 	}{
-		{"not a whole number of sectors", short, protocol.Profile{AllowPlainConsole: true}, "invalid ISO image"},
-		{"plain console not allowed", iso, protocol.Profile{LegacyTLS: true}, "BMC requests an unencrypted console; enable this host's plain-console option explicitly"},
+		{"not a whole number of sectors", short, protocol.Profile{}, "invalid ISO image"},
 	} {
 		p := c.profile
 		p.Host = "127.0.0.1"
@@ -182,7 +149,7 @@ func TestISOMediaNeedsThePlainConsoleOption(t *testing.T) {
 		}
 		accepted <- err == nil
 	}()
-	s, err := newMedia(context.Background(), protocol.Profile{Host: "127.0.0.1", AllowPlainConsole: true}, port, iso)
+	s, err := newMedia(context.Background(), protocol.Profile{Host: "127.0.0.1"}, port, iso)
 	if err != nil {
 		t.Fatal(err)
 	}

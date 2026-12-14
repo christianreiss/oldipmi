@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+* **Connections just work.** OldIPMI no longer asks for security exceptions.
+  It accepts any TLS version from 1.0, old cipher suites, small RSA keys and
+  self-signed, expired or foreign certificates. It tries plain HTTP when HTTPS
+  cannot be reached, and uses unencrypted consoles and virtual media as the
+  BMC offers them. The switches *Log in over plain HTTP*, *Accept legacy or
+  unverified TLS* and *Allow unencrypted console and media* are gone, and so
+  are the warnings about them. Existing profiles keep working.
+* **Supermicro: the HTML5 console steps in when the Java console fails.** In
+  *Automatic* mode, a Java iKVM console that cannot be opened is replaced by
+  the HTML5 console. This covers boards whose Java port demands a Supermicro
+  client certificate (TLS alert "handshake failure"), such as X10/X11 boards.
+
 ## 0.7.0 (2026-11-24)
 
 ### Added

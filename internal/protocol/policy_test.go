@@ -7,21 +7,19 @@ import (
 	"net"
 	"oldipmi/internal/transport"
 	"oldipmi/internal/transport/transporttest"
-	"reflect"
-	"strings"
 	"testing"
 	"time"
 )
 
-// The transport policy of a profile: what each exception (plain HTTP login,
-// legacy TLS, unencrypted console, client certificate) allows, the exact error
-// when a BMC asks for more, and that nothing secret leaves before the policy is
-// met. The code is internal/transport's; these tests reach it through
-// Profile.Policy and keep its differences: the web login never presents the
-// client certificate, the console connection does. The web logins' side of
-// the policy is tested with them, in internal/ami and internal/aten.
+// How a profile reaches its BMC: whatever TLS the BMC speaks, without checking
+// its certificate, a plain console when the BMC offers one, and the client
+// certificate when the profile has one. The code is internal/transport's;
+// these tests reach it through Profile.Policy and keep its differences: the
+// web login never presents the client certificate, the console connection
+// does. The web logins' side is tested with them, in internal/ami and
+// internal/aten.
 
-func TestWebSchemeFollowsTheHTTPOption(t *testing.T) {
+func TestWebSchemeStartsWithThePreferredTransport(t *testing.T) {
 	for _, c := range []struct {
 		p    Profile
 		base string
@@ -44,22 +42,26 @@ func TestWebSchemeFollowsTheHTTPOption(t *testing.T) {
 	}
 }
 
-func TestTLSConfigPerProfile(t *testing.T) {
+func TestTLSConfigTakesWhatTheBMCOffers(t *testing.T) {
 	c := transport.TLSConfig(Profile{Host: "bmc.example.net"}.Policy())
-	if c.ServerName != "bmc.example.net" || c.InsecureSkipVerify || c.MinVersion != tls.VersionTLS12 || c.CipherSuites != nil {
-		t.Errorf("default: %+v", c)
+	if c.ServerName != "bmc.example.net" || !c.InsecureSkipVerify || c.MinVersion != tls.VersionTLS10 {
+		t.Errorf("config: %+v", c)
 	}
-	c = transport.TLSConfig(Profile{Host: "bmc.example.net", LegacyTLS: true}.Policy())
-	want := []uint16{tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA, tls.TLS_RSA_WITH_AES_128_CBC_SHA,
-		tls.TLS_RSA_WITH_AES_256_CBC_SHA, tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256}
-	if c.ServerName != "bmc.example.net" || !c.InsecureSkipVerify || c.MinVersion != tls.VersionTLS10 || !reflect.DeepEqual(c.CipherSuites, want) {
-		t.Errorf("legacy: %+v", c)
+	offered := map[uint16]bool{}
+	for _, id := range c.CipherSuites {
+		offered[id] = true
+	}
+	for _, id := range []uint16{tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA, tls.TLS_RSA_WITH_RC4_128_SHA, tls.TLS_RSA_WITH_AES_128_CBC_SHA,
+		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256} {
+		if !offered[id] {
+			t.Errorf("cipher suite %s is not offered", tls.CipherSuiteName(id))
+		}
 	}
 }
 
-// The console connection (Dial): TLS unless the BMC asks for a plain console
-// and the profile allows one, the BMC's certificate checked unless legacy TLS
-// is on, and the client certificate presented when the profile has one.
+// The console connection (Dial): TLS unless the BMC asks for a plain console,
+// any certificate of the BMC accepted, and the client certificate presented
+// when the profile has one.
 func TestConsoleDialPolicy(t *testing.T) {
 	server, _, _ := transporttest.Cert(t, "bmc")
 	_, certPath, keyPath := transporttest.Cert(t, "operator")
@@ -70,13 +72,10 @@ func TestConsoleDialPolicy(t *testing.T) {
 		err     string // the exact error, or a part of Go's TLS error
 		peer    string // the client certificate the BMC must see
 	}{
-		{"plain console refused", false, Profile{}, "BMC requests an unencrypted console; enable this host's plain-console option explicitly", ""},
-		{"plain console allowed", false, Profile{AllowPlainConsole: true}, "", ""},
-		{"certificate checked", true, Profile{}, "unknown authority", ""},
-		{"certificate checked, plain console allowed", true, Profile{AllowPlainConsole: true}, "unknown authority", ""},
-		{"legacy TLS", true, Profile{LegacyTLS: true}, "", ""},
-		{"client certificate", true, Profile{LegacyTLS: true, ClientCert: certPath, ClientKey: keyPath}, "", "operator"},
-		{"client certificate unreadable", true, Profile{LegacyTLS: true, ClientCert: certPath + ".missing", ClientKey: keyPath}, "cannot load client certificate/key", ""},
+		{"plain console", false, Profile{}, "", ""},
+		{"self-signed certificate", true, Profile{}, "", ""},
+		{"client certificate", true, Profile{ClientCert: certPath, ClientKey: keyPath}, "", "operator"},
+		{"client certificate unreadable", true, Profile{ClientCert: certPath + ".missing", ClientKey: keyPath}, "cannot load client certificate/key", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -126,10 +125,10 @@ func TestConsoleDialPolicy(t *testing.T) {
 			switch {
 			case c.err == "" && err != nil:
 				t.Fatal(err)
-			case c.err != "" && (err == nil || !(err.Error() == c.err || strings.Contains(err.Error(), c.err) && strings.Contains(c.err, "authority"))):
+			case c.err != "" && (err == nil || err.Error() != c.err):
 				t.Fatalf("error %v, want %q", err, c.err)
 			}
-			if c.err != "" && !strings.Contains(c.err, "authority") {
+			if c.err != "" {
 				// Refused before connecting: the BMC sees no connection at all.
 				ln.Close()
 				if s, ok := <-got; ok {
@@ -138,12 +137,6 @@ func TestConsoleDialPolicy(t *testing.T) {
 				return
 			}
 			s := <-got
-			if c.err != "" {
-				if s.first != nil {
-					t.Fatal("data reached the BMC over an unverified connection")
-				}
-				return
-			}
 			if string(s.first) != "ping" || s.peer != c.peer {
 				t.Fatalf("the BMC saw %q with client certificate %q, want \"ping\" with %q", s.first, s.peer, c.peer)
 			}

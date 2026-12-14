@@ -1,23 +1,10 @@
 package protocol
 
 import (
-	"crypto/tls"
 	"encoding/json"
-	"oldipmi/internal/transport"
 	"strings"
 	"testing"
 )
-
-func TestTLSPolicy(t *testing.T) {
-	c := transport.TLSConfig(Profile{Host: "bmc"}.Policy())
-	if c.InsecureSkipVerify || c.MinVersion < tls.VersionTLS12 {
-		t.Fatal("weak defaults")
-	}
-	c = transport.TLSConfig(Profile{LegacyTLS: true}.Policy())
-	if !c.InsecureSkipVerify {
-		t.Fatal("explicit compatibility setting ignored")
-	}
-}
 
 func TestConsoleModeValidation(t *testing.T) {
 	for in, want := range map[string]string{"": "auto", "Auto": "auto", "java": "java", " html5 ": "html5"} {

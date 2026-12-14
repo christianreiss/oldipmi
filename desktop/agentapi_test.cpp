@@ -365,7 +365,7 @@ private slots:
     QCOMPARE(request(socket, remove)["code"].toString(), QString("forbidden"));
     api.setProfileWritesAllowed(true);
     QCOMPARE(run(api, "delete_profile", {{"id", "Demo"}}).code, QString("no_profile"));
-    QCOMPARE(run(api, "update_profile", {{"id", "demo-1"}, {"legacyTLS", true}}).code, QString("bad_args"));
+    QCOMPARE(run(api, "update_profile", {{"id", "demo-1"}, {"http", true}}).code, QString("bad_args"));
     QCOMPARE(run(api, "update_profile", {{"id", "demo-1"}, {"password", "discard"}}).code, QString("bad_args"));
     QCOMPARE(run(api, "update_profile", {{"id", "demo-1"}, {"name", QJsonValue::Null}}).code, QString("bad_args"));
     QVERIFY(run(api, "connect", {{"profile", "demo-1"}}).ok);
@@ -377,12 +377,12 @@ private slots:
     QTRY_VERIFY(!c.isOpen("demo-1"));
 
     auto advanced = c.host("fake-1");
-    advanced["legacyTLS"] = true;
+    advanced["consoleMode"] = "html5";
     QVERIFY(!c.saveHost(advanced, {}, false).isEmpty());
     QCOMPARE(run(api, "update_profile", {{"id", "fake-1"}, {"host", "elsewhere.invalid"}}).code,
              QString("bad_args"));
     QVERIFY(run(api, "update_profile", {{"id", "fake-1"}, {"name", "New"}}).ok);
-    QVERIFY(c.host("fake-1").value("legacyTLS").toBool());
+    QCOMPARE(c.host("fake-1").value("consoleMode").toString(), QString("html5"));
     api.setProfileWritesAllowed(false);
     QCOMPARE(request(socket, remove)["code"].toString(), QString("forbidden"));
     api.setProfileWritesAllowed(true);

@@ -451,8 +451,7 @@ void AgentApi::opDeleteProfile(Call &c) { changeProfile(c, ProfileAction::Delete
 
 static bool hasAdvancedProfileSettings(const QVariantMap &p) {
   const auto mode = p.value("consoleMode").toString();
-  return p.value("http").toBool() || p.value("legacyTLS").toBool() ||
-         p.value("allowPlainConsole").toBool() || !p.value("jnlpPath").toString().isEmpty() ||
+  return !p.value("jnlpPath").toString().isEmpty() ||
          !p.value("clientCert").toString().isEmpty() || !p.value("clientKey").toString().isEmpty() ||
          (!mode.isEmpty() && mode != "auto");
 }

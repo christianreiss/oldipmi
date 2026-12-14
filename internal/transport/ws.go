@@ -12,17 +12,13 @@ import (
 )
 
 // DialWS opens a console WebSocket on port of p's host: wss://, or ws:// if
-// secure is false, which only a profile whose web interface is plain HTTP
-// allows. cookie, if set, goes with the handshake. A failed connection or
+// secure is false. cookie, if set, goes with the handshake. A failed connection or
 // handshake is a *websocket.DialError (for errors.As, which also reaches its
 // cause); when ctx ends first, its error.
 func DialWS(ctx context.Context, p Policy, port int, secure bool, cookie string) (*websocket.Conn, error) {
 	scheme, origin := "wss", "https"
 	if !secure {
 		scheme, origin = "ws", "http"
-	}
-	if !secure && !p.HTTP {
-		return nil, ErrPlainWebSocket
 	}
 	host := net.JoinHostPort(p.Host, fmt.Sprint(port))
 	cfg, err := websocket.NewConfig(scheme+"://"+host+"/", origin+"://"+host)

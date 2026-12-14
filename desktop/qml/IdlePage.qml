@@ -20,7 +20,6 @@ Item {
     signal deleteRequested()
     signal duplicateRequested()
 
-    readonly property string exceptions: Format.exceptions(page.profile)
     readonly property bool wide: card.width >= Theme.gu * 30
     // A page too short for the whole card (large text on a small screen): no
     // picture, and Connect right below the name and address, before the details.
@@ -95,12 +94,6 @@ Item {
                             Layout.fillWidth: true
                             Chip { text: Families.name(page.profile.family); tone: Theme.accent }
                             Chip { text: "Not connected"; neutral: true; dot: true; dotColor: Theme.muted; bold: false }
-                            Chip {
-                                visible: page.exceptions !== ""
-                                text: page.exceptions
-                                tone: Theme.warning
-                                iconName: "security-medium"
-                            }
                         }
                         QQC2.Label {
                             text: page.profile.name || page.profile.host || ""
@@ -144,8 +137,7 @@ Item {
                                     {label: "Account", value: page.profile.username || (Families.needsAccount(page.profile.family) ? "Not set" : "Not needed"), mono: !!page.profile.username},
                                     {label: "Last connected", value: Format.capitalized(Format.relativeTime(page.profile.lastConnected, Theme.minuteNow))},
                                     {label: "Password", value: !Families.needsAccount(page.profile.family) ? "Not needed"
-                                                                : page.profile.remember ? "Kept in KWallet" : "Asked for on connect"},
-                                    {label: "Security", value: page.exceptions !== "" ? "Exceptions enabled" : "No exceptions", warn: page.exceptions !== ""}
+                                                                : page.profile.remember ? "Kept in KWallet" : "Asked for on connect"}
                                 ]
                                 delegate: ColumnLayout {
                                     id: fact

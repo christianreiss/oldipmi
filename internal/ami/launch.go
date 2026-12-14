@@ -34,7 +34,7 @@ func (l Launch) ConsoleInfo(p protocol.Profile) protocol.ConsoleInfo {
 	if l.Adviser {
 		name = "AMI MegaRAC adviser"
 	}
-	info := protocol.ConsoleInfo{Protocol: name, LegacyTLS: p.LegacyTLS,
+	info := protocol.ConsoleInfo{Protocol: name,
 		Endpoints:    []protocol.Endpoint{protocol.ConsoleEndpoint("Video / input", p.Host, l.Port, l.Secure)},
 		Capabilities: []string{"Video", "Keyboard", "Pointer"}}
 	if l.Legacy {

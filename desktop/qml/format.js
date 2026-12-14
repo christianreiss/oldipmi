@@ -1,5 +1,5 @@
 .pragma library
-// Texts made from values: times, a capital letter, a profile's exceptions.
+// Texts made from values: times and a capital letter.
 // How long ago an ISO time was, in words ("5 min ago"); `now` (ms) defaults
 // to the current time.
 function relativeTime(iso, now) {
@@ -21,11 +21,3 @@ function elapsed(since, now) {
                      : Math.floor(s / 60) + ":" + pad(s % 60);
 }
 function capitalized(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : "" }
-// Any security exception enabled for a profile, as a short list ("" if none).
-function exceptions(p) {
-    var out = [];
-    if (p.http) out.push("Plain HTTP login");
-    if (p.legacyTLS) out.push("Legacy TLS");
-    if (p.allowPlainConsole) out.push("Unencrypted console");
-    return out.join(", ");
-}
